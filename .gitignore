@@ -46,3 +46,4 @@ yarn-error.log*
 # (Jenkins shallow clones can't read git log). Local builds refresh it freely.
 /weekly-summary.md
 
+.vercel
