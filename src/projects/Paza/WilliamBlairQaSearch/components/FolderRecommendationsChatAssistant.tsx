@@ -29,6 +29,7 @@ import UpdateFolderIndexDialog from './UpdateFolderIndexDialog';
 import {
   SELLER_INDEX_SOURCE,
   findSellerFileById,
+  findSellerContainingFolderId,
   findSellerFolderById,
   getFilesForFolderId,
   type SellerIndexFile,
@@ -93,6 +94,7 @@ export default function FolderRecommendationsChatAssistant() {
   const [draftSession, setDraftSession] = useState<AiSession>(() => createDraftSession());
   const [activeSessionId, setActiveSessionId] = useState(DRAFT_SESSION_ID);
   const [selectedDocumentFolderId, setSelectedDocumentFolderId] = useState<string | null>(null);
+  const [documentRevealKey, setDocumentRevealKey] = useState(0);
   const [documentPreview, setDocumentPreview] = useState<DocumentPreviewState>(() => createEmptyDocumentPreview());
   const [documentQaFocusTarget, setDocumentQaFocusTarget] = useState<QaFocusTarget | null>(null);
   const [rightCanvasMotion, setRightCanvasMotion] = useState<RightCanvasMotion>('idle');
@@ -505,6 +507,11 @@ export default function FolderRecommendationsChatAssistant() {
   const handleOpenDocumentFileFromSpotlight = useCallback((fileId: string) => {
     clearReviewTransitionTimers();
     setRightCanvasMotion('idle');
+    const containingFolderId = findSellerContainingFolderId(fileId);
+    if (containingFolderId) {
+      setSelectedDocumentFolderId(containingFolderId);
+      setDocumentRevealKey((current) => current + 1);
+    }
     openDocumentPreview(fileId);
     setActiveCoreTab('documents');
   }, [clearReviewTransitionTimers, openDocumentPreview]);
@@ -671,6 +678,7 @@ export default function FolderRecommendationsChatAssistant() {
           {activeCoreTab === 'documents' ? (
             <DocumentsTab
               selectedFolderId={selectedDocumentFolderId}
+              revealKey={documentRevealKey}
               preview={documentPreview}
               state={state}
               dispatch={dispatch}
@@ -870,6 +878,7 @@ function AiWorkspace({
 
 function DocumentsTab({
   selectedFolderId,
+  revealKey,
   preview,
   state,
   dispatch,
@@ -884,6 +893,7 @@ function DocumentsTab({
   onOpenQa,
 }: {
   selectedFolderId: string | null;
+  revealKey: number;
   preview: DocumentPreviewState;
   state: WorkspaceState;
   dispatch: (action: WorkspaceAction) => void;
@@ -917,6 +927,7 @@ function DocumentsTab({
         <DocumentsFolderPanel
           sections={REVIEWER_DOCUMENT_SECTIONS}
           selectedFolderId={selectedFolderId}
+          revealKey={revealKey}
           onSelectedFolderChange={handlePanelFolderSelect}
         />
         <Box
@@ -1181,10 +1192,12 @@ function DocumentPreviewTabPill({
 function DocumentsFolderPanel({
   sections,
   selectedFolderId,
+  revealKey,
   onSelectedFolderChange,
 }: {
   sections: DocumentSourceSection[];
   selectedFolderId: string | null;
+  revealKey: number;
   onSelectedFolderChange: (folderId: string | null) => void;
 }) {
   const [query, setQuery] = useState('');
@@ -1214,10 +1227,11 @@ function DocumentsFolderPanel({
 
   useEffect(() => {
     if (!selectedFolderId) return;
+    if (revealKey > 0) setQuery('');
     const selectedSection = sections.find((section) => findSellerFolderById(selectedFolderId, section.source));
     if (!selectedSection) return;
     revealFolder(selectedFolderId, selectedSection);
-  }, [revealFolder, sections, selectedFolderId]);
+  }, [revealFolder, revealKey, sections, selectedFolderId]);
 
   return (
     <Box

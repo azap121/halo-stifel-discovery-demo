@@ -752,6 +752,20 @@ export function findSellerFolderNodeById(folderId: string, nodes: SellerIndexNod
   return null;
 }
 
+export function findSellerContainingFolderId(fileId: string, nodes: SellerIndexNode[] = SELLER_INDEX_TREE, parentFolderId: string | null = null): string | null {
+  for (const node of nodes) {
+    if (node.kind === 'file') {
+      if (node.id === fileId) return parentFolderId;
+      continue;
+    }
+
+    const childMatch = findSellerContainingFolderId(fileId, node.children, node.id);
+    if (childMatch) return childMatch;
+  }
+
+  return null;
+}
+
 export function getFilesForFolderId(folderId: string, source: SellerIndexSource = SELLER_INDEX_SOURCE) {
   const folderNode = findSellerFolderNodeById(folderId, source.tree);
   const folder = findSellerFolderById(folderId, source);
