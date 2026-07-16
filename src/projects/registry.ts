@@ -3,16 +3,16 @@ import type { PrototypeEntry } from './types';
 
 export const registry: PrototypeEntry[] = [
   {
-    slug: 'paza-william-blair-qa-search',
+    slug: 'paza-stifel-deal-assistant',
     type: 'project',
     discipline: 'product',
     designer: 'Paza',
-    title: 'William Blair Q&A / Search',
+    title: 'Stifel Deal Assistant — Tom & Jaime',
     description:
-      'Discovery prototype for Robbin Momoh: AI-assisted buyer Q&A triage, agentic search, skills, templates, and right-panel evidence review.',
-    updatedAt: '2026-07-02',
+      'Discovery scaffold for Tom Koula (Associate) & Jaime Bergaz (Analyst): agentic Q&A triage with approval-gated plans, seat switcher, and right-panel evidence canvas. Content placeholder pending Quartet telemetry.',
+    updatedAt: '2026-07-16',
     chromeless: true,
     audience: ['daniel'],
-    component: lazy(() => import('./Paza/WilliamBlairQaSearch')),
+    component: lazy(() => import('./Paza/StifelDealAssistant')),
   },
 ];
