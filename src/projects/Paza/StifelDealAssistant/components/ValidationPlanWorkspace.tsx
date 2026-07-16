@@ -13,6 +13,7 @@ import { alpha } from '@mui/material/styles';
 import { HaloButton, HaloCheckbox, HaloTextField } from '~/theme/halo/components';
 import { amber, jade, moondust, ruby } from '~/theme/halo/theme';
 import { COPY } from '../state/copy';
+import { BRIEF_COPY } from '../state/briefScenario';
 import type { ValidationPlanPhase, WorkspaceAction, WorkspaceState } from '../state/types';
 
 interface Props {
@@ -27,6 +28,7 @@ export default function ValidationPlanWorkspace({
   bottomInset = 0,
 }: Props) {
   const approved = state.validationPlanApproved;
+  const isBrief = state.flow === 'brief';
 
   return (
     <Stack sx={{ height: '100%', minHeight: 0, bgcolor: 'background.paper' }}>
@@ -60,7 +62,7 @@ export default function ValidationPlanWorkspace({
         <Stack spacing={0.75} sx={{ minWidth: 0, flex: 1 }}>
           <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
             <Typography sx={{ fontSize: 18, fontWeight: 650, color: 'text.primary' }}>
-              Q&A triage plan
+              {isBrief ? 'State-of-the-room brief plan' : 'Q&A triage plan'}
             </Typography>
             <Chip
               size="small"
@@ -73,7 +75,9 @@ export default function ValidationPlanWorkspace({
             />
           </Stack>
           <Typography sx={{ maxWidth: 680, fontSize: 13, lineHeight: 1.55, color: 'text.secondary' }}>
-            Review and tune the sequence before Datasite AI categorizes buyer questions, runs saved searches, and builds the triage batch.
+            {isBrief
+              ? 'Review and tune how the brief gets assembled before Datasite AI reads the room signals and drafts anything.'
+              : 'Review and tune the sequence before Datasite AI categorizes buyer questions, runs saved searches, and builds the triage batch.'}
           </Typography>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <Chip size="small" label={`${state.validationPlan.length} phases`} sx={{ bgcolor: 'background.defaultAlt' }} />
@@ -111,7 +115,7 @@ export default function ValidationPlanWorkspace({
       >
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} justifyContent="space-between">
           <Typography sx={{ fontSize: 12.5, color: 'text.secondary', lineHeight: 1.5 }}>
-            The Q&A run starts only after you approve this plan.
+            {isBrief ? 'The brief is drafted only after you approve this plan.' : 'The Q&A run starts only after you approve this plan.'}
           </Typography>
           <Stack direction="row" spacing={1} justifyContent="flex-end">
             <HaloButton
@@ -132,7 +136,7 @@ export default function ValidationPlanWorkspace({
               disabled={approved}
               sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
             >
-              {approved ? COPY.approvedPlanMessage : 'Approve and triage'}
+              {approved ? (isBrief ? BRIEF_COPY.approvedPlanMessage : COPY.approvedPlanMessage) : isBrief ? BRIEF_COPY.approvePlanCta : 'Approve and triage'}
             </HaloButton>
           </Stack>
         </Stack>

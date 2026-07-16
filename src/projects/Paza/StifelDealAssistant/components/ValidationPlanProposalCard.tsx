@@ -9,9 +9,11 @@ import { Box, Chip, Stack, Typography } from '@mui/material';
 import { HaloButton } from '~/theme/halo/components';
 import { amber, jade, moondust, tanzanite } from '~/theme/halo/theme';
 import { COPY } from '../state/copy';
-import type { ValidationPlanPhase } from '../state/types';
+import { BRIEF_COPY } from '../state/briefScenario';
+import type { ValidationPlanPhase, WorkspaceFlow } from '../state/types';
 
 interface Props {
+  flow?: WorkspaceFlow;
   phases: ValidationPlanPhase[];
   approved?: boolean;
   onViewPlan: () => void;
@@ -19,11 +21,27 @@ interface Props {
 }
 
 export default function ValidationPlanProposalCard({
+  flow = 'qa',
   phases,
   approved = false,
   onViewPlan,
   onApprovePlan,
 }: Props) {
+  const copy = flow === 'brief'
+    ? {
+        title: BRIEF_COPY.planProposalTitle,
+        summary: BRIEF_COPY.planProposalSummary,
+        viewCta: BRIEF_COPY.viewPlanCta,
+        approveCta: BRIEF_COPY.approvePlanCta,
+        approvedMessage: BRIEF_COPY.approvedPlanMessage,
+      }
+    : {
+        title: COPY.planProposalTitle,
+        summary: COPY.planProposalSummary,
+        viewCta: COPY.viewPlanCta,
+        approveCta: COPY.approvePlanCta,
+        approvedMessage: COPY.approvedPlanMessage,
+      };
   return (
     <Box
       sx={{
@@ -38,10 +56,10 @@ export default function ValidationPlanProposalCard({
       <Stack spacing={2}>
         <Stack spacing={0.5} sx={{ minWidth: 0 }}>
           <Typography sx={{ fontWeight: 650, fontSize: 16 }}>
-            {COPY.planProposalTitle}
+            {copy.title}
           </Typography>
           <Typography sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.55 }}>
-            {COPY.planProposalSummary}
+            {copy.summary}
           </Typography>
         </Stack>
 
@@ -143,7 +161,7 @@ export default function ValidationPlanProposalCard({
             startIcon={<FontAwesomeIcon icon={faCircleInfo} />}
             onClick={onViewPlan}
           >
-            {COPY.viewPlanCta}
+            {copy.viewCta}
           </HaloButton>
           <HaloButton
             variant="contained"
@@ -152,7 +170,7 @@ export default function ValidationPlanProposalCard({
             onClick={onApprovePlan}
             disabled={approved}
           >
-            {approved ? COPY.approvedPlanMessage : COPY.approvePlanCta}
+            {approved ? copy.approvedMessage : copy.approveCta}
           </HaloButton>
         </Stack>
       </Stack>

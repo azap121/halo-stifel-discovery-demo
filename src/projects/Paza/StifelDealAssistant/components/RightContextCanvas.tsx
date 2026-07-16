@@ -30,6 +30,7 @@ import RightContextCanvasFilesView from './RightContextCanvasFilesView';
 import RightContextCanvasQaView, { type QaFocusTarget } from './RightContextCanvasQaView';
 import ValidationPlanWorkspace from './ValidationPlanWorkspace';
 import { createAppliedFilesSource } from './appliedFilesSource';
+import { BRIEF_SOURCE_FILES } from '../state/briefScenario';
 import { STIFEL_SOURCE_FILES } from './qaTriageData';
 import { findSellerFileById, registerRuntimeSellerFiles, type SellerIndexSource } from './rightCanvasFileData';
 import { selectCompositedTree } from '../state/reducer';
@@ -184,7 +185,7 @@ export default function RightContextCanvas({
   }, [expanded]);
 
   useEffect(() => {
-    registerRuntimeSellerFiles([...(appliedFilesSource?.files ?? []), ...STIFEL_SOURCE_FILES]);
+    registerRuntimeSellerFiles([...(appliedFilesSource?.files ?? []), ...STIFEL_SOURCE_FILES, ...BRIEF_SOURCE_FILES]);
   }, [appliedFilesSource]);
 
   const openAddMenu = (event: MouseEvent<HTMLElement>) => {
@@ -577,6 +578,7 @@ function ExpandedCanvasAssistantDock({
                     onAddTab('filing-review');
                   }}
                   onToggleRationale={() => dispatch({ type: 'SHOW_RATIONALE' })}
+                  onOpenCitation={(fileId) => onAddTab(`file:${fileId}` as RightCanvasTab)}
                 />
               </Box>
             </Collapse>

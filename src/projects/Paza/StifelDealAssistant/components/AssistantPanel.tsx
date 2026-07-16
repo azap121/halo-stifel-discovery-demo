@@ -25,6 +25,7 @@ interface Props {
   onOpenSavedFiles: () => void;
   onOpenQaItem: (itemId: string) => void;
   onOpenFilingReview: () => void;
+  onOpenCitation: (fileId: string) => void;
   seat: SeatId;
   onOpenSkills: () => void;
   onOpenTemplates: () => void;
@@ -49,6 +50,7 @@ export default function AssistantPanel({
   onOpenSavedFiles,
   onOpenQaItem,
   onOpenFilingReview,
+  onOpenCitation,
   seat,
   onOpenSkills,
   onOpenTemplates,
@@ -133,6 +135,7 @@ export default function AssistantPanel({
               onContextChange={({ fileIds, folderIds }) => dispatch({ type: 'SET_CONTEXT_REFERENCES', fileIds, folderIds })}
               onSelectFolderPrompt={() => dispatch({ type: 'SELECT_FOLDER_PROMPT' })}
               onSelectFilingPrompt={() => dispatch({ type: 'SELECT_FILING_PROMPT' })}
+              onSelectBriefPrompt={() => dispatch({ type: 'SELECT_BRIEF_PROMPT' })}
               seat={seat}
             />
           ) : (
@@ -156,6 +159,7 @@ export default function AssistantPanel({
                     onOpenQaItem={onOpenQaItem}
                     onOpenFilingReview={onOpenFilingReview}
                     onToggleRationale={() => dispatch({ type: 'SHOW_RATIONALE' })}
+                    onOpenCitation={onOpenCitation}
                   />
                 </Box>
               </Box>

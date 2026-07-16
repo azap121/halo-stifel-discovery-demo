@@ -29,6 +29,7 @@ import UpdateFolderIndexDialog from './UpdateFolderIndexDialog';
 import {
   SELLER_INDEX_SOURCE,
   findSellerFileById,
+  registerRuntimeSellerFiles,
   findSellerContainingFolderId,
   findSellerFolderById,
   getFilesForFolderId,
@@ -48,6 +49,7 @@ import {
   recommendationSteps,
   saveSteps,
 } from '../state/timing';
+import { BRIEF_SOURCE_FILES, briefPlanSteps, briefRunSteps } from '../state/briefScenario';
 import { filingSaveSteps, filingSteps } from '../state/filingScenario';
 import { initialState, reducer } from '../state/reducer';
 import { DEFAULT_SEAT, PERSONAS, type SeatId } from '../state/persona';
@@ -77,6 +79,10 @@ interface AiSession {
   activeRightCanvasTab: RightCanvasTab | null;
   rightCanvasDisplayMode: RightCanvasDisplayMode;
 }
+
+// Citation sources must resolve before the right canvas ever mounts (its own effect
+// re-registers a fuller set on mount).
+registerRuntimeSellerFiles([...BRIEF_SOURCE_FILES]);
 
 const DRAFT_SESSION_ID = 'draft-new-chat';
 const EMPTY_RIGHT_CANVAS_BASIS = 'clamp(420px, 44vw, 720px)';
@@ -271,7 +277,7 @@ export default function FolderRecommendationsChatAssistant() {
       return;
     }
 
-    const createsOrUpdatesThread = action.type === 'SELECT_FOLDER_PROMPT' || action.type === 'SELECT_FILING_PROMPT' || action.type === 'CHAT_PROMPT_SUBMITTED';
+    const createsOrUpdatesThread = action.type === 'SELECT_FOLDER_PROMPT' || action.type === 'SELECT_FILING_PROMPT' || action.type === 'SELECT_BRIEF_PROMPT' || action.type === 'CHAT_PROMPT_SUBMITTED';
     const nextTitle = getSessionTitleForAction(action);
 
     if (activeSessionId === DRAFT_SESSION_ID) {
@@ -324,18 +330,24 @@ export default function FolderRecommendationsChatAssistant() {
   useEffect(() => {
     if (activeCoreTab !== 'ai') return undefined;
     if (state.stage !== 'chat-planning-plan') return undefined;
-    if (state.planStepIndex < planFormationSteps.length) {
+    const planStepCount = state.flow === 'brief' ? briefPlanSteps.length : planFormationSteps.length;
+    if (state.planStepIndex < planStepCount) {
       const timer = window.setTimeout(() => dispatch({ type: 'PLAN_STEP_DONE' }), PLAN_STEP_MS);
       return () => window.clearTimeout(timer);
     }
     const timer = window.setTimeout(() => dispatch({ type: 'PLAN_READY' }), FINAL_STEP_PAUSE_MS);
     return () => window.clearTimeout(timer);
-  }, [activeCoreTab, dispatch, state.planStepIndex, state.stage]);
+  }, [activeCoreTab, dispatch, state.flow, state.planStepIndex, state.stage]);
 
   useEffect(() => {
     if (activeCoreTab !== 'ai') return undefined;
     if (state.stage !== 'chat-processing-recommendation') return undefined;
-    const processingStepCount = state.flow === 'filing' ? filingSteps.length : recommendationSteps.length;
+    const processingStepCount =
+      state.flow === 'filing'
+        ? filingSteps.length
+        : state.flow === 'brief'
+          ? briefRunSteps.length
+          : recommendationSteps.length;
     if (state.recommendationStepIndex < processingStepCount) {
       const timer = window.setTimeout(() => dispatch({ type: 'PROCESSING_STEP_DONE' }), RECOMMENDATION_STEP_MS);
       return () => window.clearTimeout(timer);
@@ -400,6 +412,25 @@ export default function FolderRecommendationsChatAssistant() {
       setReviewTransitionTimer(() => setRightCanvasMotion('idle'), REVIEW_ENTER_MS);
     }
   }, [clearReviewTransitionTimers, dispatch, setReviewTransitionTimer, updateActiveSession]);
+
+  const handleOpenCitation = useCallback((fileId: string) => {
+    clearReviewTransitionTimers();
+    const tab = `file:${fileId}` as RightCanvasTab;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    updateActiveSession((session) => ({
+      ...session,
+      rightCanvasOpen: true,
+      rightCanvasDisplayMode: 'default',
+      openRightCanvasTabs: session.openRightCanvasTabs.includes(tab)
+        ? session.openRightCanvasTabs
+        : [...session.openRightCanvasTabs, tab],
+      activeRightCanvasTab: tab,
+    }));
+    setRightCanvasMotion(reducedMotion ? 'idle' : 'entering-from-right');
+    if (!reducedMotion) {
+      setReviewTransitionTimer(() => setRightCanvasMotion('idle'), REVIEW_ENTER_MS);
+    }
+  }, [clearReviewTransitionTimers, setReviewTransitionTimer, updateActiveSession]);
 
   const handleShowRightCanvas = useCallback(() => {
     clearReviewTransitionTimers();
@@ -724,6 +755,7 @@ export default function FolderRecommendationsChatAssistant() {
               onOpenSavedFiles={handleOpenSavedFiles}
               onOpenQaItem={handleOpenQaItem}
               onOpenFilingReview={handleOpenFilingReview}
+              onOpenCitation={handleOpenCitation}
               seat={activeSeat}
               onOpenDocumentFile={handleOpenDocumentFileFromSpotlight}
               onJumpToDocuments={handleJumpToDocuments}
@@ -804,6 +836,7 @@ function AiWorkspace({
   onOpenSavedFiles,
   onOpenQaItem,
   onOpenFilingReview,
+  onOpenCitation,
   seat,
   onOpenDocumentFile,
   onJumpToDocuments,
@@ -842,6 +875,7 @@ function AiWorkspace({
   onOpenSavedFiles: () => void;
   onOpenQaItem: (itemId: string) => void;
   onOpenFilingReview: () => void;
+  onOpenCitation: (fileId: string) => void;
   seat: SeatId;
   onOpenDocumentFile: (fileId: string) => void;
   onJumpToDocuments: () => void;
@@ -896,6 +930,7 @@ function AiWorkspace({
           onOpenSavedFiles={onOpenSavedFiles}
           onOpenQaItem={onOpenQaItem}
           onOpenFilingReview={onOpenFilingReview}
+          onOpenCitation={onOpenCitation}
           seat={seat}
           onOpenSkills={onOpenSkillsPage}
           onOpenTemplates={onOpenTemplatesPage}
@@ -2107,6 +2142,7 @@ function createFolderOverviewCopy(folder: SellerIndexFolder, files: SellerIndexF
 function getSessionTitleForAction(action: WorkspaceAction) {
   if (action.type === 'SELECT_FOLDER_PROMPT') return 'Triage buyer questions';
   if (action.type === 'SELECT_FILING_PROMPT') return 'File the latest upload';
+  if (action.type === 'SELECT_BRIEF_PROMPT') return 'State of the room';
   if (action.type === 'CHAT_PROMPT_SUBMITTED') {
     const prompt = action.prompt.trim();
     return prompt.length > 0 ? prompt : 'New Datasite AI chat';

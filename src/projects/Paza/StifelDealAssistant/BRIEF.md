@@ -25,12 +25,13 @@ Would a Stifel deal team let an agent run governed Q&A triage — and stage the 
 
 ## Scripted flows
 
-Two full scripted flows now exist, one per headline mechanic:
+Three full scripted flows now exist:
 
 1. **Email Q&A bridge** (featured card, both seats): prompt → editable 7-phase plan (approval-gated) → animated execution → cited Q&A triage table → save batch.
-2. **Batch-upload filing** ("File my latest upload", Tom's seat only): prompt → thinking steps → filing plan proposal (14 files filed, 2 new folders, 2 renames, 4 held) → tree-diff review in the "Filing plan" canvas tab (editable: rename, add folder, remove proposals) → "Apply filing plan" confirm dialog → save steps → applied. Built by reactivating the dormant folder-recommendation machinery (ChangeTree/FolderReviewWorkspace/compositeTree) inherited from `../FolderRecommendationsChatAssistant`; fixture in `state/filingScenario.ts`; the `flow: 'qa' | 'filing'` field on `WorkspaceState` disambiguates the shared stage machine per chat session.
+2. **Batch-upload filing** ("File my latest upload", Tom's seat only): prompt → thinking steps → filing plan proposal (14 files filed, 2 new folders, 2 renames, 4 held) → tree-diff review in the "Filing plan" canvas tab (editable: rename, add folder, remove proposals) → "Apply filing plan" confirm dialog → save steps → applied. Built by reactivating the dormant folder-recommendation machinery (ChangeTree/FolderReviewWorkspace/compositeTree) inherited from `../FolderRecommendationsChatAssistant`; fixture in `state/filingScenario.ts`.
+3. **State of the room** (both seats): prompt → editable 6-phase brief plan (approval-gated, brief-specific copy in the plan card and Plan tab) → run steps → structured `BriefReadoutCard`: moved / stuck / would-embarrass-us sections, each line with view-only citation chips that open the source in the file-preview canvas (Access Log Extract, Staging Manifest, Q&A SLA Tracker, Disclosure Log — `BRIEF_SOURCE_FILES`), plus a Copy-brief button. Fixture in `state/briefScenario.ts`.
 
-"State of the room" and "Stage the client drop" return scripted text replies (reducer `getScriptedReply`).
+The `flow: 'qa' | 'filing' | 'brief'` field on `WorkspaceState` disambiguates the shared stage machine per chat session. "Stage the client drop" returns a scripted text reply (reducer `getScriptedReply`).
 
 ## Lineage
 

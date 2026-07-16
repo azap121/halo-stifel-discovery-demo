@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Box, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 import AiSparkleBadge from './AiSparkleBadge';
+import BriefReadoutCard from './BriefReadoutCard';
 import FilingProposalCard from './FilingProposalCard';
 import QaTriageReadoutCard from './QaTriageReadoutCard';
 import SavedPathCard from './SavedPathCard';
@@ -11,6 +12,7 @@ import ValidationPlanProposalCard from './ValidationPlanProposalCard';
 import { findSellerFileById } from './rightCanvasFileData';
 import type { WorkspaceState } from '../state/types';
 import { COPY } from '../state/copy';
+import { briefPlanSteps, briefRunSteps } from '../state/briefScenario';
 import { FILING_COPY, filingSaveSteps, filingSteps } from '../state/filingScenario';
 import { planFormationSteps, recommendationSteps, saveSteps } from '../state/timing';
 
@@ -22,6 +24,7 @@ interface Props {
   onOpenQaItem: (itemId: string) => void;
   onOpenFilingReview: () => void;
   onToggleRationale: () => void;
+  onOpenCitation: (fileId: string) => void;
 }
 
 export default function ChatMessageList({
@@ -32,6 +35,7 @@ export default function ChatMessageList({
   onOpenQaItem,
   onOpenFilingReview,
   onToggleRationale,
+  onOpenCitation,
 }: Props) {
   return (
     <Stack spacing={2.5} sx={{ width: '100%' }}>
@@ -58,10 +62,19 @@ export default function ChatMessageList({
           );
         }
 
+        if (message.kind === 'brief-readout') {
+          return (
+            <MessageShell key={message.id} role="assistant">
+              <BriefReadoutCard onOpenCitation={onOpenCitation} />
+            </MessageShell>
+          );
+        }
+
         if (message.kind === 'plan-proposal') {
           return (
             <MessageShell key={message.id} role="assistant">
               <ValidationPlanProposalCard
+                flow={state.flow}
                 phases={state.validationPlan}
                 approved={state.validationPlanApproved}
                 onViewPlan={onViewPlan}
@@ -79,7 +92,7 @@ export default function ChatMessageList({
                   {message.content}
                 </Typography>
                 <ThinkingTimeline
-                  steps={planFormationSteps}
+                  steps={state.flow === 'brief' ? briefPlanSteps : planFormationSteps}
                   completedCount={state.planStepIndex}
                 />
               </Stack>
@@ -95,7 +108,7 @@ export default function ChatMessageList({
                   {message.content}
                 </Typography>
                 <ThinkingTimeline
-                  steps={state.flow === 'filing' ? filingSteps : recommendationSteps}
+                  steps={state.flow === 'filing' ? filingSteps : state.flow === 'brief' ? briefRunSteps : recommendationSteps}
                   completedCount={state.recommendationStepIndex}
                 />
               </Stack>
@@ -182,7 +195,7 @@ export default function ChatMessageList({
 
         return (
           <MessageShell key={message.id} role={message.role}>
-            <Typography sx={{ fontSize: 13, lineHeight: 1.65, color: 'text.primary' }}>
+            <Typography sx={{ fontSize: 13, lineHeight: 1.65, color: 'text.primary', whiteSpace: 'pre-line' }}>
               {message.content}
             </Typography>
           </MessageShell>

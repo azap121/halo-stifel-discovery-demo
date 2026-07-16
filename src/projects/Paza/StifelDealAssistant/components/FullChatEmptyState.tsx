@@ -48,6 +48,7 @@ interface Props {
   onContextChange: (context: { fileIds: string[]; folderIds: string[] }) => void;
   onSelectFolderPrompt: () => void;
   onSelectFilingPrompt: () => void;
+  onSelectBriefPrompt: () => void;
   seat: SeatId;
 }
 
@@ -63,6 +64,7 @@ export default function FullChatEmptyState({
   onContextChange,
   onSelectFolderPrompt,
   onSelectFilingPrompt,
+  onSelectBriefPrompt,
   seat,
 }: Props) {
   const copy = getEmptyStateCopy(mode, seat);
@@ -74,6 +76,10 @@ export default function FullChatEmptyState({
     }
     if (prompt.action === 'select-filing') {
       onSelectFilingPrompt();
+      return;
+    }
+    if (prompt.action === 'select-brief') {
+      onSelectBriefPrompt();
       return;
     }
     onComposerSubmit(prompt.prompt);
@@ -180,7 +186,7 @@ type EmptyStatePrompt = {
   label: string;
   prompt: string;
   icon: IconDefinition;
-  action?: 'select-folder' | 'select-filing';
+  action?: 'select-folder' | 'select-filing' | 'select-brief';
 };
 
 function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
@@ -270,6 +276,7 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
               label: 'State of the room',
               prompt: 'What moved overnight in Project Aldgate, what is stuck, and what would embarrass us in front of the MD? Make it a brief I could forward unedited.',
               icon: faCommentsQuestion,
+              action: 'select-brief',
             },
             {
               // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.
@@ -289,6 +296,7 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
               label: 'State of the room',
               prompt: 'What moved overnight in Project Aldgate, what is stuck, and what would embarrass us in front of the MD? Make it a brief I could forward unedited.',
               icon: faCommentsQuestion,
+              action: 'select-brief',
             },
             {
               // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.

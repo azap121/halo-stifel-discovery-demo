@@ -142,6 +142,7 @@ export type ChatMessageKind =
   | 'plan-proposal'
   | 'proposal'
   | 'filing-proposal'
+  | 'brief-readout'
   | 'thinking'
   | 'saving'
   | 'success'
@@ -175,7 +176,7 @@ export interface ValidationPlanPhase {
   required: boolean;
 }
 
-export type WorkspaceFlow = 'qa' | 'filing';
+export type WorkspaceFlow = 'qa' | 'filing' | 'brief';
 
 export interface WorkspaceState {
   stage: WorkspaceStage;
@@ -207,6 +208,7 @@ export interface WorkspaceState {
 export type WorkspaceAction =
   | { type: 'SELECT_FOLDER_PROMPT' }
   | { type: 'SELECT_FILING_PROMPT' }
+  | { type: 'SELECT_BRIEF_PROMPT' }
   | { type: 'NEW_CHAT' }
   | { type: 'OPEN_ASSISTANT_FULL' }
   | { type: 'DOCK_ASSISTANT' }

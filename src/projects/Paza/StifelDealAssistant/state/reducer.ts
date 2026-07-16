@@ -1,5 +1,6 @@
 import { COPY } from './copy';
 import { projectScenario } from './fixtures';
+import { BRIEF_COPY, BRIEF_PLAN, briefPlanSteps, briefRunSteps } from './briefScenario';
 import { FILING_COPY, filingScenario, filingSaveSteps, filingSteps } from './filingScenario';
 import { planFormationSteps, recommendationSteps, saveSteps } from './timing';
 import { createDefaultValidationPlan } from './validationPlan';
@@ -40,24 +41,8 @@ export const initialState: WorkspaceState = {
   attachedFolderIds: [],
 };
 
-// Scripted replies for the two seat-headline prompt cards. Synthetic Aldgate fixture data,
+// Scripted reply for the 'Stage the client drop' card. Synthetic Aldgate fixture data,
 // consistent with the Q&A triage batch (bidder groups Falcon/Kestrel/Harrier/Osprey).
-const STATE_OF_THE_ROOM_BRIEF = `Here is the state of the room as of 07:00 — drafted from the room’s own signals, held for your review before it goes anywhere.
-
-WHAT MOVED OVERNIGHT
-• Kestrel downloaded the full financial pack (34 documents) between 22:10 and 23:40 — their first activity in six days.
-• The client dropped 18 new files into staging at 19:42. Three are flagged sensitive; none are visible to bidders.
-• Falcon sent two new questions by email. Both are drafted in the triage batch, awaiting your approval.
-
-WHAT’S STUCK
-• The open-source exposure answer (Harrier) has sat in legal review for three days — its SLA breaches tomorrow at 12:00.
-• Osprey has not entered the room in nine days, and their NDA re-execution is still outstanding.
-
-WHAT WOULD EMBARRASS US
-• A permission change last night gave Harrier access to a folder that is not yet in the disclosure log. I have routed it for review — nothing was released.
-
-Every line cites its source event. Edit anything, then forward — nothing is sent automatically.`;
-
 const STAGE_CLIENT_DROP_REPLY = `I read the client drop from 19:42 — 18 files, three suspected duplicates, two unreadable.
 
 PROPOSED STAGING PLAN — nothing goes live until you approve
@@ -69,7 +54,6 @@ That is 42 staged actions and zero live changes. Say the word and I queue the ba
 
 function getScriptedReply(prompt: string): string | null {
   const normalized = prompt.toLowerCase();
-  if (normalized.includes('what moved overnight')) return STATE_OF_THE_ROOM_BRIEF;
   if (normalized.includes('staging plan')) return STAGE_CLIENT_DROP_REPLY;
   return null;
 }
@@ -77,7 +61,7 @@ function getScriptedReply(prompt: string): string | null {
 function restoreAssistantStage(state: WorkspaceState): WorkspaceState['stage'] {
   if (state.stage !== 'documents-view') return state.stage;
   if (state.messages.some((message) => message.kind === 'success')) return 'saved';
-  if (state.messages.some((message) => message.kind === 'proposal' || message.kind === 'filing-proposal')) return 'proposal-ready';
+  if (state.messages.some((message) => ['proposal', 'filing-proposal', 'brief-readout'].includes(message.kind))) return 'proposal-ready';
   if (state.messages.some((message) => message.kind === 'plan-proposal')) return 'plan-proposal-ready';
   if (state.messages.some((message) => message.kind === 'plan-thinking')) return 'chat-planning-plan';
   return 'chat-empty';
@@ -186,11 +170,41 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
         ],
       };
 
-    case 'PLAN_STEP_DONE':
+    case 'SELECT_BRIEF_PROMPT':
+      track('stifel_deal_assistant.prompt.select', { prompt: 'state-of-the-room' });
       return {
         ...state,
-        planStepIndex: Math.min(state.planStepIndex + 1, planFormationSteps.length),
+        stage: 'chat-planning-plan',
+        flow: 'brief',
+        assistantMode: 'full',
+        planStepIndex: 0,
+        recommendationStepIndex: 0,
+        validationPlan: BRIEF_PLAN.map((phase) => ({ ...phase })),
+        validationPlanApproved: false,
+        rationaleExpanded: false,
+        messages: [
+          {
+            id: 'user-brief-prompt',
+            role: 'user',
+            kind: 'text',
+            content: BRIEF_COPY.userPrompt,
+          },
+          {
+            id: 'assistant-brief-plan-thinking',
+            role: 'assistant',
+            kind: 'plan-thinking',
+            content: BRIEF_COPY.formingMessage,
+          },
+        ],
       };
+
+    case 'PLAN_STEP_DONE': {
+      const planCap = state.flow === 'brief' ? briefPlanSteps.length : planFormationSteps.length;
+      return {
+        ...state,
+        planStepIndex: Math.min(state.planStepIndex + 1, planCap),
+      };
+    }
 
     case 'PLAN_READY':
       track('william_blair_qa_search.triage_plan.ready', { phases: state.validationPlan.length });
@@ -198,14 +212,14 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
         ...state,
         stage: 'plan-proposal-ready',
         assistantMode: 'full',
-        planStepIndex: planFormationSteps.length,
+        planStepIndex: state.flow === 'brief' ? briefPlanSteps.length : planFormationSteps.length,
         messages: [
           ...state.messages,
           {
             id: `assistant-plan-proposal-${state.messages.length}`,
             role: 'assistant',
             kind: 'plan-proposal',
-            content: COPY.planProposalSummary,
+            content: state.flow === 'brief' ? BRIEF_COPY.planProposalSummary : COPY.planProposalSummary,
           },
         ],
       };
@@ -228,13 +242,13 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
             id: `user-plan-approved-${state.messages.length}`,
             role: 'user',
             kind: 'text',
-            content: COPY.approvedPlanMessage,
+            content: state.flow === 'brief' ? BRIEF_COPY.approvedPlanMessage : COPY.approvedPlanMessage,
           },
           {
             id: `assistant-thinking-${state.messages.length}`,
             role: 'assistant',
             kind: 'thinking',
-            content: COPY.runningApprovedPlan,
+            content: state.flow === 'brief' ? BRIEF_COPY.runningApprovedPlan : COPY.runningApprovedPlan,
           },
         ],
       };
@@ -286,7 +300,12 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
       };
 
     case 'PROCESSING_STEP_DONE': {
-      const stepCap = state.flow === 'filing' ? filingSteps.length : recommendationSteps.length;
+      const stepCap =
+        state.flow === 'filing'
+          ? filingSteps.length
+          : state.flow === 'brief'
+            ? briefRunSteps.length
+            : recommendationSteps.length;
       return {
         ...state,
         recommendationStepIndex: Math.min(state.recommendationStepIndex + 1, stepCap),
@@ -294,6 +313,25 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
     }
 
     case 'RECOMMENDATION_READY': {
+      if (state.flow === 'brief') {
+        track('stifel_deal_assistant.brief.ready', { sections: 3, citations: 6 });
+        return {
+          ...state,
+          stage: 'proposal-ready',
+          assistantMode: 'full',
+          recommendationStepIndex: briefRunSteps.length,
+          rationaleExpanded: false,
+          messages: [
+            ...state.messages,
+            {
+              id: 'assistant-brief-readout',
+              role: 'assistant',
+              kind: 'brief-readout',
+              content: BRIEF_COPY.readoutSummary,
+            },
+          ],
+        };
+      }
       if (state.flow === 'filing') {
         track('stifel_deal_assistant.filing_plan.ready', { moves: 14, newFolders: 2, renames: 2, held: 4 });
         return {
