@@ -38,6 +38,40 @@ export const initialState: WorkspaceState = {
   attachedFolderIds: [],
 };
 
+// Scripted replies for the two seat-headline prompt cards. Synthetic Aldgate fixture data,
+// consistent with the Q&A triage batch (bidder groups Falcon/Kestrel/Harrier/Osprey).
+const STATE_OF_THE_ROOM_BRIEF = `Here is the state of the room as of 07:00 — drafted from the room’s own signals, held for your review before it goes anywhere.
+
+WHAT MOVED OVERNIGHT
+• Kestrel downloaded the full financial pack (34 documents) between 22:10 and 23:40 — their first activity in six days.
+• The client dropped 18 new files into staging at 19:42. Three are flagged sensitive; none are visible to bidders.
+• Falcon sent two new questions by email. Both are drafted in the triage batch, awaiting your approval.
+
+WHAT’S STUCK
+• The open-source exposure answer (Harrier) has sat in legal review for three days — its SLA breaches tomorrow at 12:00.
+• Osprey has not entered the room in nine days, and their NDA re-execution is still outstanding.
+
+WHAT WOULD EMBARRASS US
+• A permission change last night gave Harrier access to a folder that is not yet in the disclosure log. I have routed it for review — nothing was released.
+
+Every line cites its source event. Edit anything, then forward — nothing is sent automatically.`;
+
+const STAGE_CLIENT_DROP_REPLY = `I read the client drop from 19:42 — 18 files, three suspected duplicates, two unreadable.
+
+PROPOSED STAGING PLAN — nothing goes live until you approve
+• 13 files map to the index with high confidence: renamed to convention and staged to their folders.
+• 3 files are flagged sensitive (cap table, customer contracts): proposed Restricted tier, held from all bidder groups until re-disclosure wave 2.
+• 2 files are unreadable (password-protected, low-quality scan): held back, with a note to chase the client.
+
+That is 42 staged actions and zero live changes. Say the word and I queue the batch — you approve or hold every action before anything publishes.`;
+
+function getScriptedReply(prompt: string): string | null {
+  const normalized = prompt.toLowerCase();
+  if (normalized.includes('what moved overnight')) return STATE_OF_THE_ROOM_BRIEF;
+  if (normalized.includes('staging plan')) return STAGE_CLIENT_DROP_REPLY;
+  return null;
+}
+
 function restoreAssistantStage(state: WorkspaceState): WorkspaceState['stage'] {
   if (state.stage !== 'documents-view') return state.stage;
   if (state.messages.some((message) => message.kind === 'success')) return 'saved';
@@ -420,6 +454,7 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
     case 'CHAT_PROMPT_SUBMITTED': {
       const prompt = action.prompt.trim();
       if (!prompt) return state;
+      const scriptedReply = getScriptedReply(prompt);
       return {
         ...state,
         stage: state.stage === 'chat-empty' || state.stage === 'documents-view'
@@ -435,9 +470,10 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
             role: 'assistant',
             kind: 'text',
             content:
-              state.attachedFolderIds.length > 0 || state.attachedFileIds.length > 0
+              scriptedReply ??
+              (state.attachedFolderIds.length > 0 || state.attachedFileIds.length > 0
                 ? 'Working from the selected folder and cited documents, I would focus you on answer support, duplicate handling, permission exposure, and anything that needs SME or legal routing.'
-                : 'I can answer that from the buyer Q&A and room context, then keep suggested answers in the triage batch for your review.',
+                : 'I can work from the room’s own signals — documents, permissions, Q&A, and engagement — and keep anything I draft in review until you approve it.'),
           },
         ],
       };
