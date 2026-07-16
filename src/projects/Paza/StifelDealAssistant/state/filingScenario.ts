@@ -1,48 +1,49 @@
 // Tom's batch-upload filing scenario — Project Aldgate.
-// 18 files bulk-uploaded into "07 · New uploads"; the agent proposes filing them into the
-// index, creating folders where nothing fits, and holding ambiguous files for Tom's call.
+// 18 files bulk-uploaded into "07 · New uploads" in the SANDBOX (unpublished); the agent proposes
+// filing them within the sandbox structure, creating folders where nothing fits, and holding
+// ambiguous files for Tom's call. Publishing to bidders is a separate, later step.
 // Grounded in telemetry: restructuring is Stifel's #2 feature; bulk filing is the operator's job.
 import type { ChangeProposal, TreeNode } from './types';
 
 export const FILING_COPY = {
   userPrompt:
-    'I’ve just uploaded a batch of files to the staging area — file them into the index, and propose new folders where nothing fits. Nothing moves until I approve.',
+    'I’ve just uploaded a batch of files to the staging area — file them into the sandbox structure, and propose new folders where nothing fits. Nothing moves until I approve.',
   formingMessage:
-    'Reading the 18 files you just uploaded, then matching each one against the Project Aldgate index before proposing anything.',
+    'Reading the 18 files you just uploaded, then matching each one against the Project Aldgate sandbox structure before proposing anything.',
   proposalTitle: 'Filing plan ready',
   proposalSummary:
-    'I matched your 18 uploads against the index: 12 file straight into existing folders, 2 need new folders that the index is missing, and I spotted 2 naming-convention breaks while I was in there. 4 files are held for your call — nothing moves until you approve.',
+    'I matched your 18 uploads against the sandbox: 12 file straight into existing folders, 2 need new folders that the sandbox is missing, and I spotted 2 naming-convention breaks while I was in there. 4 files are held for your call — nothing moves until you approve.',
   reviewCta: 'Open filing plan',
   reviewInProgressCta: 'Filing plan open',
   reviewAppliedCta: 'Filed',
   updateCta: 'Apply filing plan',
   confirmationTitle: 'Apply filing plan?',
   confirmationBody:
-    'This will move the approved uploads into the index, create the two new folders, and apply the renames. Held-back files stay in staging. Nothing becomes visible to bidders until you approve the permission wave.',
+    'This will move the approved uploads into place in the sandbox, create the two new folders, and apply the renames. Held-back files stay in staging. Everything stays unpublished — nothing becomes visible to bidders until you publish and approve the permission wave.',
   savedTitle: 'Filing plan applied',
   savedBody:
-    'Filed. The index picked up two new folders, and the audit trail is the same one manual filing leaves. The four held-back files are still in staging with notes attached.',
+    'Filed in the sandbox. It picked up two new folders, and the audit trail is the same one manual filing leaves. Everything remains unpublished — the four held-back files are still in staging with notes attached.',
 } as const;
 
 export const FILING_HIGHLIGHTS = [
   'Cap table and customer contracts flagged sensitive — proposed Restricted, no bidder visibility until wave 2.',
-  'Financial Model v8 looks like a new version of v7 already in the index — held for your call.',
+  'Financial Model v8 looks like a new version of v7 already in the sandbox — held for your call.',
   'Two files are unreadable (password-protected, low-quality scan) — held back with a chase note.',
 ] as const;
 
 export const FILING_RATIONALE =
-  'Each upload was matched against the live index by content, not filename. Where several files clustered with no home, I proposed a folder rather than forcing a bad fit. Anything ambiguous, sensitive, or version-conflicting is held for a human call — the agent files, the banker decides.';
+  'Each upload was matched against the live sandbox structure by content, not filename. Where several files clustered with no home, I proposed a folder rather than forcing a bad fit. Anything ambiguous, sensitive, or version-conflicting is held for a human call — the agent files, the banker decides.';
 
 export const filingSteps = [
   { id: 'read-uploads', label: 'Reading the 18 files you just uploaded', service: 'Documents' },
-  { id: 'match-index', label: 'Matching each file against the Project Aldgate index', service: 'Filing agent' },
+  { id: 'match-index', label: 'Matching each file against the Project Aldgate sandbox', service: 'Filing agent' },
   { id: 'duplicates', label: 'Detecting duplicates and prior versions', service: 'Filing agent' },
-  { id: 'new-folders', label: 'Drafting new folders where the index has no home', service: 'Filing agent' },
+  { id: 'new-folders', label: 'Drafting new folders where the sandbox has no home', service: 'Filing agent' },
   { id: 'assemble', label: 'Assembling the filing plan for your review', service: 'Datasite AI' },
 ] as const;
 
 export const filingSaveSteps = [
-  { id: 'apply-moves', label: 'Filing approved uploads into the index', service: 'Documents' },
+  { id: 'apply-moves', label: 'Filing approved uploads into the sandbox', service: 'Documents' },
   { id: 'create-folders', label: 'Creating the two approved folders', service: 'Documents' },
   { id: 'hold-back', label: 'Keeping held files in staging with notes', service: 'Filing agent' },
   { id: 'verify', label: 'Verifying audit trail', service: 'Activity log' },
@@ -125,7 +126,7 @@ const filingProposals: ChangeProposal[] = [
     name: '03.05 Cohort analyses',
     parentId: 'a-finance',
     parentPath: ['03 Financials'],
-    description: 'Four uploads are cohort/churn analyses with no home in the index',
+    description: 'Four uploads are cohort/churn analyses with no home in the sandbox',
   },
   {
     id: 'f-add-oss',

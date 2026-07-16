@@ -4,7 +4,7 @@ import { Box, Chip, Stack, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import type { RefObject } from 'react';
 import { HaloButton } from '~/theme/halo/components';
-import { amber, jade, tanzanite } from '~/theme/halo/theme';
+import { amber, jade, moondust, tanzanite } from '~/theme/halo/theme';
 import { FILING_COPY } from '../state/filingScenario';
 
 interface Props {
@@ -75,6 +75,11 @@ export default function FolderReviewHeader({
         </Stack>
 
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center" justifyContent="flex-end" sx={{ flexShrink: 0 }}>
+          <Chip
+            size="small"
+            label="Sandbox · unpublished"
+            sx={{ bgcolor: moondust[100], color: moondust[800], fontWeight: 600 }}
+          />
           {applied ? (
             <Chip
               size="small"

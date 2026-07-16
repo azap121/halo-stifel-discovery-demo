@@ -5,10 +5,11 @@ import { FILING_COPY } from '../state/filingScenario';
 import type { WorkspaceFlow } from '../state/types';
 
 const FILING_BREAKDOWN = [
-  '14 files filed into the index',
+  '14 files filed into the sandbox',
   '2 new folders created',
   '2 naming-convention renames applied',
   '4 files held in staging with notes',
+  'Everything remains unpublished',
 ] as const;
 
 interface Props {

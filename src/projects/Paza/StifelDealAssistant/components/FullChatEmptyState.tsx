@@ -274,7 +274,7 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
             {
               // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.
               label: 'Stage the client drop',
-              prompt: 'The client dropped a messy folder this evening. Propose a staging plan mapped to the index — nothing goes live until I approve.',
+              prompt: 'The client dropped a messy folder this evening. Propose a staging plan mapped to the sandbox structure — nothing goes live until I approve.',
               icon: faTableCells,
             },
           ]
@@ -293,7 +293,7 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
             {
               // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.
               label: 'Stage the client drop',
-              prompt: 'The client dropped a messy folder this evening. Propose a staging plan mapped to the index — nothing goes live until I approve.',
+              prompt: 'The client dropped a messy folder this evening. Propose a staging plan mapped to the sandbox structure — nothing goes live until I approve.',
               icon: faTableCells,
             },
             {
@@ -306,4 +306,4 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
 }
 
 const FILING_COPY_USER_PROMPT =
-  'I’ve just uploaded a batch of files to the staging area — file them into the index, and propose new folders where nothing fits. Nothing moves until I approve.';
+  'I’ve just uploaded a batch of files to the staging area — file them into the sandbox structure, and propose new folders where nothing fits. Nothing moves until I approve.';

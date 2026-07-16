@@ -61,7 +61,7 @@ Every line cites its source event. Edit anything, then forward — nothing is se
 const STAGE_CLIENT_DROP_REPLY = `I read the client drop from 19:42 — 18 files, three suspected duplicates, two unreadable.
 
 PROPOSED STAGING PLAN — nothing goes live until you approve
-• 13 files map to the index with high confidence: renamed to convention and staged to their folders.
+• 13 files map to the sandbox structure with high confidence: renamed to convention and staged to their folders.
 • 3 files are flagged sensitive (cap table, customer contracts): proposed Restricted tier, held from all bidder groups until re-disclosure wave 2.
 • 2 files are unreadable (password-protected, low-quality scan): held back, with a note to chase the client.
 
