@@ -102,13 +102,13 @@ export const QA_DISCOVERY_PROMPTS = [
   'What must AI never publish without review?',
 ] as const;
 
-// QUARTET(P1–P4): these chips must show real Stifel telemetry before the session claims
-// anything — until then they read as pending hypotheses, mirroring the static exhibits.
+// Real firm-level aggregates from the 2026-07-16 Snowflake telemetry (24-month window).
+// Aggregate-only by design — named-user numbers must never appear here.
 export const QA_EVIDENCE_CHIPS = [
-  'Owner-side share: pending Quartet P1',
-  'Feature footprint: pending Quartet P2',
-  'Operator/supervisor split: pending Quartet P3',
-  'Q&A volume & response time: pending Quartet P4',
+  '~24 rooms hosted · hundreds visited',
+  '11 of 12 multi-bidder rooms: zero on-platform Q&A',
+  'Bidder groups used in 3 of 12 — permissioning done raw',
+  'AI: embedded only · agentic untouched',
 ] as const;
 
 export const STIFEL_SOURCE_FILES: SellerIndexFile[] = [

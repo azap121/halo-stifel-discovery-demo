@@ -1,6 +1,7 @@
 // Seat model for the Stifel discovery session: one prototype, two personas.
-// Tom = Associate (senior, accountable for the room). Jaime = Analyst (junior, operates the room).
-// QUARTET(P6): calibrate role descriptions and default seat once the named-user telemetry lands.
+// Telemetry (2026-07-16) inverted the original split: the Associate seat does the raw in-room
+// operator work; the Analyst seat works ahead of the room (email, Excel, buyer lists).
+// The switcher toggles WHERE the work lives relative to the room, not seniority.
 
 export type SeatId = 'tom' | 'jaime';
 
@@ -18,14 +19,14 @@ export const PERSONAS: Record<SeatId, Persona> = {
     name: 'Tom Koula',
     firstName: 'Tom',
     initials: 'TK',
-    role: 'Associate · process owner',
+    role: 'Associate · runs the room',
   },
   jaime: {
     id: 'jaime',
     name: 'Jaime Bergaz',
     firstName: 'Jaime',
     initials: 'JB',
-    role: 'Analyst · room operator',
+    role: 'Analyst · works ahead of the room',
   },
 };
 

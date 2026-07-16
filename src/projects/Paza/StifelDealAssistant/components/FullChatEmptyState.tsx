@@ -235,8 +235,8 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode): {
   }
 
   return {
-    title: 'What should we triage in Project Aldgate?',
-    footnote: 'Account-level Stifel signals only; Tom and Jaime validate whether they match live workflow.',
+    title: 'What should we bring into Project Aldgate?',
+    footnote: 'Firm-level Stifel patterns, last 24 months — Tom and Jaime validate whether they match live workflow.',
     prompts: [
       {
         label: COPY.folderPromptTitle,
@@ -245,13 +245,13 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode): {
         action: 'select-folder',
       },
       {
-        // Tom's seat (Associate): the accountable brief. QUARTET(P6): tune once telemetry lands.
+        // Tom's headline bet: the supervision layer the operator seat skips today.
         label: 'State of the room',
-        prompt: 'What moved overnight in Project Aldgate, what is stuck, and what would embarrass us in front of the MD?',
+        prompt: 'What moved overnight in Project Aldgate, what is stuck, and what would embarrass us in front of the MD? Make it a brief I could forward unedited.',
         icon: faCommentsQuestion,
       },
       {
-        // Jaime's seat (Analyst): the night shift. QUARTET(P3): tune to real staging patterns.
+        // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.
         label: 'Stage the client drop',
         prompt: 'The client dropped a messy folder this evening. Propose a staging plan mapped to the index — nothing goes live until I approve.',
         icon: faTableCells,

@@ -3,8 +3,8 @@ import type { ValidationPlanPhase } from './types';
 export const DEFAULT_VALIDATION_PLAN: ValidationPlanPhase[] = [
   {
     id: 'collect-new-questions',
-    title: 'Collect new buyer questions',
-    description: 'Read the latest unanswered buyer questions and preserve bidder, category, timestamp, and thread context.',
+    title: 'Collect questions from the email thread',
+    description: 'Read the forwarded bidder Q&A thread and preserve bidder, category, timestamp, and thread context.',
     required: true,
   },
   {

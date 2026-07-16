@@ -4,19 +4,20 @@
 
 Adapt the William Blair Robbin agentic prototype (Datasite AI chat + right context canvas) into the Stifel discovery scaffold: one prototype both Tom Koula (Associate, process owner) and Jaime Bergaz (Analyst, room operator) can interact with, on the synthetic Project Aldgate sell-side software mandate with four parallel bidder groups (Falcon, Kestrel, Harrier, Osprey).
 
-## Status: scaffold
+## Status: telemetry-calibrated (pre-session pass, 2026-07-16)
 
-Structure is final; content is placeholder pending Snowflake Cortex ("Quartet") telemetry. Every value to replace is marked — search the folder for `QUARTET(`:
+The 2026-07-16 Snowflake telemetry inverted the original seat hypothesis (the Associate seat does the raw operator work; the Analyst seat never touches the platform — Q&A runs over email in 11 of 12 multi-bidder rooms). The pre-session quick wins from `manda-aOS/discovery/stifel-tom-koula-jaime-bergaz/03-prototype-shaping-plan.md` are applied:
 
-- `P1` room profile (owner-side share, project shapes) → `rightCanvasFileData.ts`, evidence chips
-- `P2` feature footprint → prompt cards in `state/copy.ts`
-- `P3` night-shift/staging patterns → "Stage the client drop" prompt
-- `P4` Q&A volumes, duplicate rates, response times → `qaTriageData.ts`, proposal copy
-- `P6` Tom/Jaime named division of labor → `state/persona.ts`, Q&A owners, seat-flavored prompts
+- Evidence chips show real firm-level aggregates (`qaTriageData.ts`) — aggregate-only; named-user numbers never appear.
+- Seats relabeled: Tom = "Associate · runs the room" (in-room operator), Jaime = "Analyst · works ahead of the room" (outside-the-room bridge).
+- The scripted flow is reframed as the email bridge: forwarded bidder Q&A thread → cited, governed batch, approval-gated.
+- Headline bets: Tom = "State of the room" (the supervision layer he skips); Jaime = email Q&A ingestion.
+
+Post-session iterations (bidder-group scaffolding flow, explicit email-parse step, MD-brief artifact, outside-the-room canvas concepts) are queued in the shaping plan §7. A few `rightCanvasFileData.ts` fixture markers remain — the synthetic Aldgate index was kept deliberately (plausible; telemetry doesn't contradict it).
 
 ## Seat model
 
-Top-bar toggle switches the signed-in persona (Tom ↔ Jaime) and resets the workspace so seats never share a mid-flight conversation. All assistant copy is seat-neutral ("you", "the deal team"). See `state/persona.ts`.
+Top-bar toggle switches the signed-in persona (Tom ↔ Jaime) and resets the workspace so seats never share a mid-flight conversation. The switcher toggles where the work lives relative to the room, not seniority. All assistant copy is seat-neutral ("you", "the deal team"). See `state/persona.ts`.
 
 ## Design question (carried from the prep pack)
 

@@ -4,7 +4,7 @@ export const SAVE_STEP_MS = 380;
 export const FINAL_STEP_PAUSE_MS = 260;
 
 export const planFormationSteps = [
-  { id: 'scan-qa', label: 'Scanning unanswered buyer Q&A threads', service: 'Q&A triage agent' },
+  { id: 'scan-qa', label: 'Parsing the forwarded email Q&A thread', service: 'Q&A triage agent' },
   { id: 'scan-room', label: 'Reading Project Aldgate data room signals', service: 'Documents' },
   { id: 'saved-searches', label: 'Checking saved search coverage', service: 'Saved search agent' },
   { id: 'permissions', label: 'Checking restricted source-code and disclosure paths', service: 'Disclosure routing monitor' },
@@ -12,7 +12,7 @@ export const planFormationSteps = [
 ] as const;
 
 export const recommendationSteps = [
-  { id: 'collect', label: 'Reading new buyer questions', service: 'Q&A' },
+  { id: 'collect', label: 'Reading questions from the forwarded thread', service: 'Q&A' },
   { id: 'classify', label: 'Categorizing workstreams and owners', service: 'Datasite AI' },
   { id: 'duplicates', label: 'Checking duplicates and near matches', service: 'Q&A' },
   { id: 'searches', label: 'Running saved diligence searches with citations', service: 'Documents' },
