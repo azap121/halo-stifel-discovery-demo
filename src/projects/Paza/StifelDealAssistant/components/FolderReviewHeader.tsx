@@ -5,7 +5,7 @@ import { alpha } from '@mui/material/styles';
 import type { RefObject } from 'react';
 import { HaloButton } from '~/theme/halo/components';
 import { amber, jade, tanzanite } from '~/theme/halo/theme';
-import { COPY } from '../state/copy';
+import { FILING_COPY } from '../state/filingScenario';
 
 interface Props {
   headingRef: RefObject<HTMLHeadingElement | null>;
@@ -70,7 +70,7 @@ export default function FolderReviewHeader({
               textOverflow: 'ellipsis',
             }}
           >
-            {applied ? 'Enhanced Index applied' : 'Enhanced Index'}
+            {applied ? 'Filing plan applied' : 'Filing plan'}
           </Typography>
         </Stack>
 
@@ -83,9 +83,9 @@ export default function FolderReviewHeader({
               sx={{ bgcolor: jade[50], color: jade[800], fontWeight: 600 }}
             />
           ) : null}
-          <Chip size="small" label="3 additions" sx={{ bgcolor: jade[50], color: jade[800], fontWeight: 600 }} />
+          <Chip size="small" label="14 files filed" sx={{ bgcolor: tanzanite[50], color: tanzanite[800], fontWeight: 600 }} />
+          <Chip size="small" label="2 new folders" sx={{ bgcolor: jade[50], color: jade[800], fontWeight: 600 }} />
           <Chip size="small" label="2 renames" sx={{ bgcolor: amber[50], color: amber[800], fontWeight: 600 }} />
-          <Chip size="small" label="3 moves" sx={{ bgcolor: tanzanite[50], color: tanzanite[800], fontWeight: 600 }} />
         </Stack>
       </Stack>
 
@@ -107,7 +107,7 @@ export default function FolderReviewHeader({
             Discard changes
           </HaloButton>
           <HaloButton size="small" variant="contained" onClick={onUpdate} sx={{ textTransform: 'none' }}>
-            {COPY.updateCta}
+            {FILING_COPY.updateCta}
           </HaloButton>
         </Stack>
         </Stack>

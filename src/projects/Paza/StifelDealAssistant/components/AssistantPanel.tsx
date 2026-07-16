@@ -8,6 +8,7 @@ import ChatComposer from './ChatComposer';
 import ChatMessageList from './ChatMessageList';
 import FullChatEmptyState from './FullChatEmptyState';
 import type { WorkspaceAction, WorkspaceState } from '../state/types';
+import type { SeatId } from '../state/persona';
 
 export type { RecentChat };
 
@@ -23,6 +24,8 @@ interface Props {
   onApprovePlan: () => void;
   onOpenSavedFiles: () => void;
   onOpenQaItem: (itemId: string) => void;
+  onOpenFilingReview: () => void;
+  seat: SeatId;
   onOpenSkills: () => void;
   onOpenTemplates: () => void;
   onOpenDocumentFile: (fileId: string) => void;
@@ -45,6 +48,8 @@ export default function AssistantPanel({
   onApprovePlan,
   onOpenSavedFiles,
   onOpenQaItem,
+  onOpenFilingReview,
+  seat,
   onOpenSkills,
   onOpenTemplates,
   onOpenDocumentFile,
@@ -127,6 +132,8 @@ export default function AssistantPanel({
               onComposerSubmit={(prompt) => dispatch({ type: 'CHAT_PROMPT_SUBMITTED', prompt })}
               onContextChange={({ fileIds, folderIds }) => dispatch({ type: 'SET_CONTEXT_REFERENCES', fileIds, folderIds })}
               onSelectFolderPrompt={() => dispatch({ type: 'SELECT_FOLDER_PROMPT' })}
+              onSelectFilingPrompt={() => dispatch({ type: 'SELECT_FILING_PROMPT' })}
+              seat={seat}
             />
           ) : (
             <>
@@ -147,6 +154,8 @@ export default function AssistantPanel({
                     onApprovePlan={onApprovePlan}
                     onOpenSavedFiles={onOpenSavedFiles}
                     onOpenQaItem={onOpenQaItem}
+                    onOpenFilingReview={onOpenFilingReview}
+                    onToggleRationale={() => dispatch({ type: 'SHOW_RATIONALE' })}
                   />
                 </Box>
               </Box>

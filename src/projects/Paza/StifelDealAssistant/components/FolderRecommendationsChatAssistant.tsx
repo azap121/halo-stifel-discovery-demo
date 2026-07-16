@@ -48,6 +48,7 @@ import {
   recommendationSteps,
   saveSteps,
 } from '../state/timing';
+import { filingSaveSteps, filingSteps } from '../state/filingScenario';
 import { initialState, reducer } from '../state/reducer';
 import { DEFAULT_SEAT, PERSONAS, type SeatId } from '../state/persona';
 import type { WorkspaceAction, WorkspaceState } from '../state/types';
@@ -113,7 +114,7 @@ export default function FolderRecommendationsChatAssistant() {
   const openRightCanvasTabs = activeSession.openRightCanvasTabs;
   const activeRightCanvasTab = activeSession.activeRightCanvasTab;
   const rightCanvasExpanded = rightCanvasOpen && activeSession.rightCanvasDisplayMode === 'expanded';
-  const reviewOpen = openRightCanvasTabs.includes('enhanced-index');
+  const reviewOpen = openRightCanvasTabs.includes('enhanced-index') || openRightCanvasTabs.includes('filing-review');
   const rightCanvasBasis = activeRightCanvasTab
     ? REVIEW_RIGHT_CANVAS_BASIS
     : EMPTY_RIGHT_CANVAS_BASIS;
@@ -270,7 +271,7 @@ export default function FolderRecommendationsChatAssistant() {
       return;
     }
 
-    const createsOrUpdatesThread = action.type === 'SELECT_FOLDER_PROMPT' || action.type === 'CHAT_PROMPT_SUBMITTED';
+    const createsOrUpdatesThread = action.type === 'SELECT_FOLDER_PROMPT' || action.type === 'SELECT_FILING_PROMPT' || action.type === 'CHAT_PROMPT_SUBMITTED';
     const nextTitle = getSessionTitleForAction(action);
 
     if (activeSessionId === DRAFT_SESSION_ID) {
@@ -334,24 +335,26 @@ export default function FolderRecommendationsChatAssistant() {
   useEffect(() => {
     if (activeCoreTab !== 'ai') return undefined;
     if (state.stage !== 'chat-processing-recommendation') return undefined;
-    if (state.recommendationStepIndex < recommendationSteps.length) {
+    const processingStepCount = state.flow === 'filing' ? filingSteps.length : recommendationSteps.length;
+    if (state.recommendationStepIndex < processingStepCount) {
       const timer = window.setTimeout(() => dispatch({ type: 'PROCESSING_STEP_DONE' }), RECOMMENDATION_STEP_MS);
       return () => window.clearTimeout(timer);
     }
     const timer = window.setTimeout(() => dispatch({ type: 'RECOMMENDATION_READY' }), FINAL_STEP_PAUSE_MS);
     return () => window.clearTimeout(timer);
-  }, [activeCoreTab, dispatch, state.recommendationStepIndex, state.stage]);
+  }, [activeCoreTab, dispatch, state.flow, state.recommendationStepIndex, state.stage]);
 
   useEffect(() => {
     if (activeCoreTab !== 'ai') return undefined;
     if (state.stage !== 'save-processing') return undefined;
-    if (state.saveStepIndex < saveSteps.length) {
+    const saveStepCount = state.flow === 'filing' ? filingSaveSteps.length : saveSteps.length;
+    if (state.saveStepIndex < saveStepCount) {
       const timer = window.setTimeout(() => dispatch({ type: 'SAVE_STEP_DONE' }), SAVE_STEP_MS);
       return () => window.clearTimeout(timer);
     }
     const timer = window.setTimeout(() => dispatch({ type: 'INDEX_SAVED' }), FINAL_STEP_PAUSE_MS);
     return () => window.clearTimeout(timer);
-  }, [activeCoreTab, dispatch, state.saveStepIndex, state.stage]);
+  }, [activeCoreTab, dispatch, state.flow, state.saveStepIndex, state.stage]);
 
   const openValidationPlanContext = useCallback((reducedMotion = false) => {
     updateActiveSession((session) => ({
@@ -378,6 +381,25 @@ export default function FolderRecommendationsChatAssistant() {
   const handleApproveValidationPlan = useCallback(() => {
     dispatch({ type: 'APPROVE_VALIDATION_PLAN' });
   }, [dispatch]);
+
+  const handleOpenFilingReview = useCallback(() => {
+    clearReviewTransitionTimers();
+    dispatch({ type: 'OPEN_REVIEW' });
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    updateActiveSession((session) => ({
+      ...session,
+      rightCanvasOpen: true,
+      rightCanvasDisplayMode: 'default',
+      openRightCanvasTabs: session.openRightCanvasTabs.includes('filing-review')
+        ? session.openRightCanvasTabs
+        : [...session.openRightCanvasTabs, 'filing-review'],
+      activeRightCanvasTab: 'filing-review',
+    }));
+    setRightCanvasMotion(reducedMotion ? 'idle' : 'entering-from-right');
+    if (!reducedMotion) {
+      setReviewTransitionTimer(() => setRightCanvasMotion('idle'), REVIEW_ENTER_MS);
+    }
+  }, [clearReviewTransitionTimers, dispatch, setReviewTransitionTimer, updateActiveSession]);
 
   const handleShowRightCanvas = useCallback(() => {
     clearReviewTransitionTimers();
@@ -701,6 +723,8 @@ export default function FolderRecommendationsChatAssistant() {
               onApprovePlan={handleApproveValidationPlan}
               onOpenSavedFiles={handleOpenSavedFiles}
               onOpenQaItem={handleOpenQaItem}
+              onOpenFilingReview={handleOpenFilingReview}
+              seat={activeSeat}
               onOpenDocumentFile={handleOpenDocumentFileFromSpotlight}
               onJumpToDocuments={handleJumpToDocuments}
               onJumpToQa={handleJumpToQa}
@@ -750,6 +774,7 @@ export default function FolderRecommendationsChatAssistant() {
         </Box>
         <UpdateFolderIndexDialog
           open={state.stage === 'confirm-update'}
+          flow={state.flow}
           onCancel={() => dispatch({ type: 'CANCEL_UPDATE' })}
           onConfirm={() => dispatch({ type: 'CONFIRM_UPDATE' })}
         />
@@ -778,6 +803,8 @@ function AiWorkspace({
   onApprovePlan,
   onOpenSavedFiles,
   onOpenQaItem,
+  onOpenFilingReview,
+  seat,
   onOpenDocumentFile,
   onJumpToDocuments,
   onJumpToQa,
@@ -814,6 +841,8 @@ function AiWorkspace({
   onApprovePlan: () => void;
   onOpenSavedFiles: () => void;
   onOpenQaItem: (itemId: string) => void;
+  onOpenFilingReview: () => void;
+  seat: SeatId;
   onOpenDocumentFile: (fileId: string) => void;
   onJumpToDocuments: () => void;
   onJumpToQa: () => void;
@@ -866,6 +895,8 @@ function AiWorkspace({
           onApprovePlan={onApprovePlan}
           onOpenSavedFiles={onOpenSavedFiles}
           onOpenQaItem={onOpenQaItem}
+          onOpenFilingReview={onOpenFilingReview}
+          seat={seat}
           onOpenSkills={onOpenSkillsPage}
           onOpenTemplates={onOpenTemplatesPage}
           onOpenDocumentFile={onOpenDocumentFile}
@@ -2075,6 +2106,7 @@ function createFolderOverviewCopy(folder: SellerIndexFolder, files: SellerIndexF
 
 function getSessionTitleForAction(action: WorkspaceAction) {
   if (action.type === 'SELECT_FOLDER_PROMPT') return 'Triage buyer questions';
+  if (action.type === 'SELECT_FILING_PROMPT') return 'File the latest upload';
   if (action.type === 'CHAT_PROMPT_SUBMITTED') {
     const prompt = action.prompt.trim();
     return prompt.length > 0 ? prompt : 'New Datasite AI chat';

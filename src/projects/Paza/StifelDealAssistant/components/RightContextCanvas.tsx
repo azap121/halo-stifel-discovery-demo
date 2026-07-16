@@ -8,6 +8,7 @@ import {
   faChevronUp,
   faClipboardCheck,
   faFile,
+  faFolderTree,
   faMessagesQuestion,
   faPlus,
   faSidebarFlip,
@@ -22,6 +23,7 @@ import { moondust } from '~/theme/halo/theme';
 import AiSparkleBadge from './AiSparkleBadge';
 import ChatComposer from './ChatComposer';
 import ChatMessageList from './ChatMessageList';
+import FolderReviewWorkspace from './FolderReviewWorkspace';
 import LegalReviewWorkspace from './LegalReviewWorkspace';
 import RightContextCanvasFileDetailView from './RightContextCanvasFileDetailView';
 import RightContextCanvasFilesView from './RightContextCanvasFilesView';
@@ -33,7 +35,7 @@ import { findSellerFileById, registerRuntimeSellerFiles, type SellerIndexSource 
 import { selectCompositedTree } from '../state/reducer';
 import type { WorkspaceAction, WorkspaceState } from '../state/types';
 
-type BaseRightCanvasTab = 'validation-plan' | 'enhanced-index' | 'files' | 'qa' | 'skills' | 'templates';
+type BaseRightCanvasTab = 'validation-plan' | 'enhanced-index' | 'filing-review' | 'files' | 'qa' | 'skills' | 'templates';
 type FilePreviewCanvasTab = `file:${string}`;
 
 export type RightCanvasTab = BaseRightCanvasTab | FilePreviewCanvasTab;
@@ -71,6 +73,11 @@ const RIGHT_CANVAS_TAB_META: Record<BaseRightCanvasTab, { label: string; icon: I
     label: 'Q&A table',
     icon: faTableList,
     closeLabel: 'Remove Q&A table tab',
+  },
+  'filing-review': {
+    label: 'Filing plan',
+    icon: faFolderTree,
+    closeLabel: 'Remove Filing plan tab',
   },
   files: {
     label: 'Documents',
@@ -565,6 +572,11 @@ function ExpandedCanvasAssistantDock({
                   onApprovePlan={() => dispatch({ type: 'APPROVE_VALIDATION_PLAN' })}
                   onOpenSavedFiles={onOpenSavedFiles}
                   onOpenQaItem={onOpenQaItem}
+                  onOpenFilingReview={() => {
+                    dispatch({ type: 'OPEN_REVIEW' });
+                    onAddTab('filing-review');
+                  }}
+                  onToggleRationale={() => dispatch({ type: 'SHOW_RATIONALE' })}
                 />
               </Box>
             </Collapse>
@@ -699,6 +711,16 @@ function RightCanvasTabContent({
   if (activeTab === 'validation-plan') {
     return (
       <ValidationPlanWorkspace
+        state={state}
+        dispatch={dispatch}
+        bottomInset={bottomInset}
+      />
+    );
+  }
+
+  if (activeTab === 'filing-review') {
+    return (
+      <FolderReviewWorkspace
         state={state}
         dispatch={dispatch}
         bottomInset={bottomInset}

@@ -1,5 +1,6 @@
 import { COPY } from './copy';
 import { projectScenario } from './fixtures';
+import { FILING_COPY, filingScenario, filingSaveSteps, filingSteps } from './filingScenario';
 import { planFormationSteps, recommendationSteps, saveSteps } from './timing';
 import { createDefaultValidationPlan } from './validationPlan';
 import type { ValidationPlanPhase, WorkspaceAction, WorkspaceState } from './types';
@@ -14,6 +15,7 @@ import { track } from './track';
 
 export const initialState: WorkspaceState = {
   stage: 'chat-empty',
+  flow: 'qa',
   assistantMode: 'full',
   messages: [],
   validationPlan: createDefaultValidationPlan(),
@@ -75,7 +77,7 @@ function getScriptedReply(prompt: string): string | null {
 function restoreAssistantStage(state: WorkspaceState): WorkspaceState['stage'] {
   if (state.stage !== 'documents-view') return state.stage;
   if (state.messages.some((message) => message.kind === 'success')) return 'saved';
-  if (state.messages.some((message) => message.kind === 'proposal')) return 'proposal-ready';
+  if (state.messages.some((message) => message.kind === 'proposal' || message.kind === 'filing-proposal')) return 'proposal-ready';
   if (state.messages.some((message) => message.kind === 'plan-proposal')) return 'plan-proposal-ready';
   if (state.messages.some((message) => message.kind === 'plan-thinking')) return 'chat-planning-plan';
   return 'chat-empty';
@@ -145,6 +147,41 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
             role: 'assistant',
             kind: 'plan-thinking',
             content: COPY.formingPlanMessage,
+          },
+        ],
+      };
+
+    case 'SELECT_FILING_PROMPT':
+      track('stifel_deal_assistant.prompt.select', { prompt: 'file-latest-upload' });
+      return {
+        ...state,
+        stage: 'chat-processing-recommendation',
+        flow: 'filing',
+        assistantMode: 'full',
+        recommendationStepIndex: 0,
+        rationaleExpanded: false,
+        proposals: filingScenario.proposals,
+        tree: filingScenario.nodes,
+        localProposals: [],
+        overrides: {},
+        collapsedNodeIds: [],
+        editingNodeId: null,
+        pendingNewFolder: null,
+        focusedProposalId: null,
+        dirty: false,
+        structureApplied: false,
+        messages: [
+          {
+            id: 'user-filing-prompt',
+            role: 'user',
+            kind: 'text',
+            content: FILING_COPY.userPrompt,
+          },
+          {
+            id: 'assistant-filing-thinking',
+            role: 'assistant',
+            kind: 'thinking',
+            content: FILING_COPY.formingMessage,
           },
         ],
       };
@@ -248,13 +285,34 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
         validationPlan: state.validationPlan.filter((phase) => phase.id !== action.phaseId),
       };
 
-    case 'PROCESSING_STEP_DONE':
+    case 'PROCESSING_STEP_DONE': {
+      const stepCap = state.flow === 'filing' ? filingSteps.length : recommendationSteps.length;
       return {
         ...state,
-        recommendationStepIndex: Math.min(state.recommendationStepIndex + 1, recommendationSteps.length),
+        recommendationStepIndex: Math.min(state.recommendationStepIndex + 1, stepCap),
       };
+    }
 
-    case 'RECOMMENDATION_READY':
+    case 'RECOMMENDATION_READY': {
+      if (state.flow === 'filing') {
+        track('stifel_deal_assistant.filing_plan.ready', { moves: 14, newFolders: 2, renames: 2, held: 4 });
+        return {
+          ...state,
+          stage: 'proposal-ready',
+          assistantMode: 'full',
+          recommendationStepIndex: filingSteps.length,
+          rationaleExpanded: false,
+          messages: [
+            ...state.messages,
+            {
+              id: 'assistant-filing-proposal',
+              role: 'assistant',
+              kind: 'filing-proposal',
+              content: FILING_COPY.proposalSummary,
+            },
+          ],
+        };
+      }
       track('william_blair_qa_search.proposal.ready', { questions: 4, duplicates: 2, sensitiveAnswers: 1 });
       return {
         ...state,
@@ -272,6 +330,7 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
           },
         ],
       };
+    }
 
     case 'OPEN_REVIEW':
       track('william_blair_qa_search.qa_table.open');
@@ -411,16 +470,21 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
             id: 'assistant-saving',
             role: 'assistant',
             kind: 'saving',
-            content: 'Saving the reviewed Q&A triage decisions and retaining restricted answers in review.',
+            content:
+              state.flow === 'filing'
+                ? 'Applying the approved filing plan and keeping held-back files in staging.'
+                : 'Saving the reviewed Q&A triage decisions and retaining restricted answers in review.',
           },
         ],
       };
 
-    case 'SAVE_STEP_DONE':
+    case 'SAVE_STEP_DONE': {
+      const saveCap = state.flow === 'filing' ? filingSaveSteps.length : saveSteps.length;
       return {
         ...state,
-        saveStepIndex: Math.min(state.saveStepIndex + 1, saveSteps.length),
+        saveStepIndex: Math.min(state.saveStepIndex + 1, saveCap),
       };
+    }
 
     case 'INDEX_SAVED':
       track('william_blair_qa_search.qa_table.saved', { path: COPY.pathLabel });
@@ -428,7 +492,7 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
         ...state,
         stage: 'saved',
         assistantMode: 'full',
-        saveStepIndex: saveSteps.length,
+        saveStepIndex: state.flow === 'filing' ? filingSaveSteps.length : saveSteps.length,
         dirty: false,
         structureApplied: true,
         editingNodeId: null,
@@ -439,7 +503,7 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
             id: 'assistant-success',
             role: 'assistant',
             kind: 'success',
-            content: COPY.savedBody,
+            content: state.flow === 'filing' ? FILING_COPY.savedBody : COPY.savedBody,
           },
         ],
       };

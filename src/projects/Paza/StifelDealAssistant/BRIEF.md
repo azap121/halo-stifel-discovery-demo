@@ -23,9 +23,14 @@ Top-bar toggle switches the signed-in persona (Tom ↔ Jaime) and resets the wor
 
 Would a Stifel deal team let an agent run governed Q&A triage — and stage the room — if nothing went live until they approved every step? Which seat trusts it first?
 
-## Scripted flow
+## Scripted flows
 
-Unchanged from the Robbin prototype: featured prompt → plan proposal (editable, approval-gated) → animated execution → Q&A triage readout with citations → Q&A table review → save batch. The "State of the room" (Tom) and "Stage the client drop" (Jaime) cards are freeform placeholders for future scripted flows.
+Two full scripted flows now exist, one per headline mechanic:
+
+1. **Email Q&A bridge** (featured card, both seats): prompt → editable 7-phase plan (approval-gated) → animated execution → cited Q&A triage table → save batch.
+2. **Batch-upload filing** ("File my latest upload", Tom's seat only): prompt → thinking steps → filing plan proposal (14 files filed, 2 new folders, 2 renames, 4 held) → tree-diff review in the "Filing plan" canvas tab (editable: rename, add folder, remove proposals) → "Apply filing plan" confirm dialog → save steps → applied. Built by reactivating the dormant folder-recommendation machinery (ChangeTree/FolderReviewWorkspace/compositeTree) inherited from `../FolderRecommendationsChatAssistant`; fixture in `state/filingScenario.ts`; the `flow: 'qa' | 'filing'` field on `WorkspaceState` disambiguates the shared stage machine per chat session.
+
+"State of the room" and "Stage the client drop" return scripted text replies (reducer `getScriptedReply`).
 
 ## Lineage
 

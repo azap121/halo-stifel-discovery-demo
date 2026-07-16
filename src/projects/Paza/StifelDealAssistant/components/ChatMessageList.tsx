@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Box, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 import AiSparkleBadge from './AiSparkleBadge';
+import FilingProposalCard from './FilingProposalCard';
 import QaTriageReadoutCard from './QaTriageReadoutCard';
 import SavedPathCard from './SavedPathCard';
 import ThinkingTimeline from './ThinkingTimeline';
@@ -10,6 +11,7 @@ import ValidationPlanProposalCard from './ValidationPlanProposalCard';
 import { findSellerFileById } from './rightCanvasFileData';
 import type { WorkspaceState } from '../state/types';
 import { COPY } from '../state/copy';
+import { FILING_COPY, filingSaveSteps, filingSteps } from '../state/filingScenario';
 import { planFormationSteps, recommendationSteps, saveSteps } from '../state/timing';
 
 interface Props {
@@ -18,6 +20,8 @@ interface Props {
   onApprovePlan: () => void;
   onOpenSavedFiles: () => void;
   onOpenQaItem: (itemId: string) => void;
+  onOpenFilingReview: () => void;
+  onToggleRationale: () => void;
 }
 
 export default function ChatMessageList({
@@ -26,6 +30,8 @@ export default function ChatMessageList({
   onApprovePlan,
   onOpenSavedFiles,
   onOpenQaItem,
+  onOpenFilingReview,
+  onToggleRationale,
 }: Props) {
   return (
     <Stack spacing={2.5} sx={{ width: '100%' }}>
@@ -34,6 +40,20 @@ export default function ChatMessageList({
           return (
             <MessageShell key={message.id} role="assistant">
               <QaTriageReadoutCard onOpenQaItem={onOpenQaItem} />
+            </MessageShell>
+          );
+        }
+
+        if (message.kind === 'filing-proposal') {
+          return (
+            <MessageShell key={message.id} role="assistant">
+              <FilingProposalCard
+                onReview={onOpenFilingReview}
+                onShowRationale={onToggleRationale}
+                inReview={state.stage === 'split-review' || state.stage === 'confirm-update'}
+                applied={state.structureApplied}
+                rationaleExpanded={state.rationaleExpanded}
+              />
             </MessageShell>
           );
         }
@@ -75,7 +95,7 @@ export default function ChatMessageList({
                   {message.content}
                 </Typography>
                 <ThinkingTimeline
-                  steps={recommendationSteps}
+                  steps={state.flow === 'filing' ? filingSteps : recommendationSteps}
                   completedCount={state.recommendationStepIndex}
                 />
               </Stack>
@@ -90,7 +110,10 @@ export default function ChatMessageList({
                 <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                   {message.content}
                 </Typography>
-                <ThinkingTimeline steps={saveSteps} completedCount={state.saveStepIndex} />
+                <ThinkingTimeline
+                  steps={state.flow === 'filing' ? filingSaveSteps : saveSteps}
+                  completedCount={state.saveStepIndex}
+                />
               </Stack>
             </MessageShell>
           );
@@ -102,13 +125,13 @@ export default function ChatMessageList({
               <Stack spacing={1.5}>
                 <Stack spacing={0.5}>
                   <Typography sx={{ fontWeight: 650, fontSize: 16 }}>
-                    {COPY.savedTitle}
+                    {state.flow === 'filing' ? FILING_COPY.savedTitle : COPY.savedTitle}
                   </Typography>
                   <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                     {message.content}
                   </Typography>
                 </Stack>
-                <SavedPathCard onOpen={onOpenSavedFiles} />
+                {state.flow === 'filing' ? null : <SavedPathCard onOpen={onOpenSavedFiles} />}
               </Stack>
             </MessageShell>
           );

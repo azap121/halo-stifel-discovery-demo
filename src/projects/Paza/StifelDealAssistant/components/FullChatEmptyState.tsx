@@ -1,6 +1,7 @@
 import {
   faBookOpenLines,
   faCommentsQuestion,
+  faFolderTree,
   faPenLine,
   faTableCells,
 } from '@fortawesome/pro-light-svg-icons';
@@ -10,6 +11,7 @@ import { Box, Stack, Typography } from '@mui/material';
 import { HaloButton } from '~/theme/halo/components';
 import ChatComposer from './ChatComposer';
 import { COPY } from '../state/copy';
+import type { SeatId } from '../state/persona';
 
 export type FullChatEmptyStateMode = 'chat' | 'skills' | 'templates';
 
@@ -45,6 +47,8 @@ interface Props {
   onComposerSubmit: (value: string) => void;
   onContextChange: (context: { fileIds: string[]; folderIds: string[] }) => void;
   onSelectFolderPrompt: () => void;
+  onSelectFilingPrompt: () => void;
+  seat: SeatId;
 }
 
 export default function FullChatEmptyState({
@@ -58,8 +62,22 @@ export default function FullChatEmptyState({
   onComposerSubmit,
   onContextChange,
   onSelectFolderPrompt,
+  onSelectFilingPrompt,
+  seat,
 }: Props) {
-  const copy = getEmptyStateCopy(mode);
+  const copy = getEmptyStateCopy(mode, seat);
+
+  const handlePromptClick = (prompt: EmptyStatePrompt) => {
+    if (prompt.action === 'select-folder') {
+      onSelectFolderPrompt();
+      return;
+    }
+    if (prompt.action === 'select-filing') {
+      onSelectFilingPrompt();
+      return;
+    }
+    onComposerSubmit(prompt.prompt);
+  };
 
   return (
     <Box
@@ -107,13 +125,7 @@ export default function FullChatEmptyState({
               size="small"
               variant="outlined"
               startIcon={<FontAwesomeIcon icon={copy.prompts[0].icon} />}
-              onClick={() => {
-                if (copy.prompts[0].action === 'select-folder') {
-                  onSelectFolderPrompt();
-                  return;
-                }
-                onComposerSubmit(copy.prompts[0].prompt);
-              }}
+              onClick={() => handlePromptClick(copy.prompts[0])}
               sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
             >
               {copy.prompts[0].label}
@@ -124,7 +136,7 @@ export default function FullChatEmptyState({
               size="small"
               variant="outlined"
               startIcon={<FontAwesomeIcon icon={copy.prompts[1].icon} />}
-              onClick={() => onComposerSubmit(copy.prompts[1].prompt)}
+              onClick={() => handlePromptClick(copy.prompts[1])}
               sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
             >
               {copy.prompts[1].label}
@@ -135,7 +147,7 @@ export default function FullChatEmptyState({
               size="small"
               variant="outlined"
               startIcon={<FontAwesomeIcon icon={copy.prompts[2].icon} />}
-              onClick={() => onComposerSubmit(copy.prompts[2].prompt)}
+              onClick={() => handlePromptClick(copy.prompts[2])}
               sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
             >
               {copy.prompts[2].label}
@@ -146,7 +158,7 @@ export default function FullChatEmptyState({
               size="small"
               variant="outlined"
               startIcon={<FontAwesomeIcon icon={copy.prompts[3].icon} />}
-              onClick={() => onComposerSubmit(copy.prompts[3].prompt)}
+              onClick={() => handlePromptClick(copy.prompts[3])}
               sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
             >
               {copy.prompts[3].label}
@@ -168,10 +180,10 @@ type EmptyStatePrompt = {
   label: string;
   prompt: string;
   icon: IconDefinition;
-  action?: 'select-folder';
+  action?: 'select-folder' | 'select-filing';
 };
 
-function getEmptyStateCopy(mode: FullChatEmptyStateMode): {
+function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
   title: string;
   footnote: string;
   prompts: EmptyStatePrompt[];
@@ -237,30 +249,61 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode): {
   return {
     title: 'What should we bring into Project Aldgate?',
     footnote: 'Firm-level Stifel patterns, last 24 months — Tom and Jaime validate whether they match live workflow.',
-    prompts: [
-      {
-        label: COPY.folderPromptTitle,
-        prompt: COPY.userPrompt,
-        icon: faBookOpenLines,
-        action: 'select-folder',
-      },
-      {
-        // Tom's headline bet: the supervision layer the operator seat skips today.
-        label: 'State of the room',
-        prompt: 'What moved overnight in Project Aldgate, what is stuck, and what would embarrass us in front of the MD? Make it a brief I could forward unedited.',
-        icon: faCommentsQuestion,
-      },
-      {
-        // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.
-        label: 'Stage the client drop',
-        prompt: 'The client dropped a messy folder this evening. Propose a staging plan mapped to the index — nothing goes live until I approve.',
-        icon: faTableCells,
-      },
-      {
-        label: 'Private notes',
-        prompt: 'Capture discovery notes about Stifel Q&A and saved search pain',
-        icon: faPenLine,
-      },
-    ],
+    prompts:
+      seat === 'tom'
+        ? [
+            {
+              label: COPY.folderPromptTitle,
+              prompt: COPY.userPrompt,
+              icon: faBookOpenLines,
+              action: 'select-folder',
+            },
+            {
+              // Tom's operator relief: batch upload → approval-gated filing plan.
+              label: 'File my latest upload',
+              prompt: FILING_COPY_USER_PROMPT,
+              icon: faFolderTree,
+              action: 'select-filing',
+            },
+            {
+              // Tom's headline bet: the supervision layer the operator seat skips today.
+              label: 'State of the room',
+              prompt: 'What moved overnight in Project Aldgate, what is stuck, and what would embarrass us in front of the MD? Make it a brief I could forward unedited.',
+              icon: faCommentsQuestion,
+            },
+            {
+              // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.
+              label: 'Stage the client drop',
+              prompt: 'The client dropped a messy folder this evening. Propose a staging plan mapped to the index — nothing goes live until I approve.',
+              icon: faTableCells,
+            },
+          ]
+        : [
+            {
+              label: COPY.folderPromptTitle,
+              prompt: COPY.userPrompt,
+              icon: faBookOpenLines,
+              action: 'select-folder',
+            },
+            {
+              label: 'State of the room',
+              prompt: 'What moved overnight in Project Aldgate, what is stuck, and what would embarrass us in front of the MD? Make it a brief I could forward unedited.',
+              icon: faCommentsQuestion,
+            },
+            {
+              // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.
+              label: 'Stage the client drop',
+              prompt: 'The client dropped a messy folder this evening. Propose a staging plan mapped to the index — nothing goes live until I approve.',
+              icon: faTableCells,
+            },
+            {
+              label: 'Private notes',
+              prompt: 'Capture discovery notes about Stifel Q&A and saved search pain',
+              icon: faPenLine,
+            },
+          ],
   };
 }
+
+const FILING_COPY_USER_PROMPT =
+  'I’ve just uploaded a batch of files to the staging area — file them into the index, and propose new folders where nothing fits. Nothing moves until I approve.';
