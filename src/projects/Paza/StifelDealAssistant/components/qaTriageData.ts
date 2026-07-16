@@ -1,7 +1,7 @@
 // Stifel scaffold fixture — Project Aldgate, four parallel bidder groups (Falcon, Kestrel,
 // Harrier, Osprey). All Q&A items and evidence chips are synthetic placeholders.
 // QUARTET(P4): replace question volumes, duplicate rates, and response-time realism with
-// Stifel Q&A telemetry. QUARTET(P6): calibrate owners to Tom/Jaime's real division of labor.
+// Stifel Q&A telemetry. QUARTET(P6): calibrate owners to the deal team's real division of labor.
 import type { SellerIndexFile } from './rightCanvasFileData';
 
 export type QaTriageRowStatus =
@@ -94,7 +94,7 @@ export const QA_TRIAGE_ITEMS: QaTriageItem[] = [
 ];
 
 export const QA_DISCOVERY_PROMPTS = [
-  'Who categorizes bidder questions today — Tom, Jaime, or the client?',
+  'Who categorizes bidder questions today — the deal team or the client?',
   'Where do duplicate questions show up across bidder groups?',
   'Would cited suggested answers be trusted?',
   'What answers require legal or client approval?',

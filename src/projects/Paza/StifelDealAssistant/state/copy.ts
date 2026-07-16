@@ -1,5 +1,5 @@
 // Stifel discovery scaffold copy. Deal: Project Aldgate (synthetic sell-side software M&A,
-// four parallel bidder groups). Personas: Tom (Associate) and Jaime (Analyst) — see state/persona.ts.
+// four parallel bidder groups). Personas: Tom (Associate) and a neutral Analyst seat — see state/persona.ts.
 // All persona-facing copy is seat-neutral ("you", "the deal team") so both seats read correctly.
 export const COPY = {
   greetingTitle: 'Welcome back',
@@ -40,7 +40,7 @@ export const COPY = {
 export const PROMPT_SUGGESTIONS = [
   {
     id: 'email-qa-batch',
-    title: COPY.folderPromptTitle, // Jaime's headline bet: the bridge into the room
+    title: COPY.folderPromptTitle, // The analyst seat's headline bet: the bridge into the room
     body: COPY.folderPromptBody,
     featured: true,
   },
@@ -72,6 +72,11 @@ export const UPDATE_BREAKDOWN = [
   '2 duplicate signals retained',
   '1 sensitive answer kept in review',
 ] as const;
+
+// Gap-finder (session 2026-07-16): the MD-readout brief was refuted — seniors inspect the room
+// and put juniors on the spot. The operator job is being airtight BEFORE the senior looks.
+export const GAP_FINDER_PROMPT =
+  'Before the senior pass: check the room against our DD request list and comparable rooms — where are the gaps, and what would embarrass us?';
 
 export const RATIONALE_COPY =
   'Datasite AI prioritized the highest-friction Q&A work: categorization, duplicate detection, cited source retrieval, sensitivity checks, and routing. The deal team stays in control of every answer before anything is marked ready or published.';

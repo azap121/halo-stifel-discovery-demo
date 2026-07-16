@@ -52,9 +52,25 @@ PROPOSED STAGING PLAN — nothing goes live until you approve
 
 That is 42 staged actions and zero live changes. Say the word and I queue the batch — you approve or hold every action before anything publishes.`;
 
+// Scripted reply for the gap-finder prompt — the pivot from the refuted MD-readout brief.
+// Defensive framing: "there is no perfect data room; the VDR can only decrease transaction
+// value" — the agent's job is finding the gaps before a senior or a buyer does.
+const GAP_FINDER_REPLY = `I checked the sandbox against your DD request list and the shape of comparable software sell-sides. Three gaps and one red flag to close before anyone senior walks the room:
+
+PREDICTED GAPS — request-list items with no answering document
+• 05 Legal — no signed DPAs for the top-20 customers. The DPA template is filed; signed copies are not.
+• 03 Financials — FY2023 statutory accounts missing. Buyers will ask for the three-year set.
+• 06 Technology — no disaster-recovery / business-continuity policy anywhere in the room.
+
+RED FLAG — an inconsistency a buyer will find
+• The management accounts (May-2026) and the trial balance (Jun-2026) are one period apart. If a bidder rebuilds the bridge, the numbers won't tie.
+
+None of this is visible to bidders — it's your gap list, not theirs. Want me to draft the chase list for the client, or hold specific items back from the next disclosure wave?`;
+
 function getScriptedReply(prompt: string): string | null {
   const normalized = prompt.toLowerCase();
   if (normalized.includes('staging plan')) return STAGE_CLIENT_DROP_REPLY;
+  if (normalized.includes('where are the gaps')) return GAP_FINDER_REPLY;
   return null;
 }
 

@@ -1,4 +1,4 @@
-import { faBookOpenLines, faClipboardCheck, faMagnifyingGlass, faPlus } from '@fortawesome/pro-light-svg-icons';
+import { faClipboardCheck, faMagnifyingGlass, faPlus } from '@fortawesome/pro-light-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Box, ButtonBase, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
@@ -10,7 +10,10 @@ export interface RecentChat {
   relativeTime: string;
 }
 
-export type AssistantRailMode = 'chat' | 'skills' | 'templates';
+// Skills and templates are one concept (session 2026-07-16: "templates and skills are
+// essentially the same thing") — a skill bundles instructions plus the frameworks/templates
+// it references, so the rail exposes a single Skills surface.
+export type AssistantRailMode = 'chat' | 'skills';
 
 interface Props {
   activeSessionId: string;
@@ -19,7 +22,6 @@ interface Props {
   onNewChat: () => void;
   onOpenSearch: () => void;
   onOpenSkills: () => void;
-  onOpenTemplates: () => void;
   onSelectSession: (sessionId: string) => void;
 }
 
@@ -30,7 +32,6 @@ export default function AssistantRail({
   onNewChat,
   onOpenSearch,
   onOpenSkills,
-  onOpenTemplates,
   onSelectSession,
 }: Props) {
   return (
@@ -70,7 +71,6 @@ export default function AssistantRail({
           recentChats={recentChats}
           onOpenSearch={onOpenSearch}
           onOpenSkills={onOpenSkills}
-          onOpenTemplates={onOpenTemplates}
           onSelectSession={onSelectSession}
         />
       </Stack>
@@ -84,7 +84,6 @@ export function AssistantHistoryContent({
   recentChats,
   onOpenSearch,
   onOpenSkills,
-  onOpenTemplates,
   onSelectSession,
 }: {
   activeSessionId: string;
@@ -92,7 +91,6 @@ export function AssistantHistoryContent({
   recentChats: RecentChat[];
   onOpenSearch: () => void;
   onOpenSkills: () => void;
-  onOpenTemplates: () => void;
   onSelectSession: (sessionId: string) => void;
 }) {
   return (
@@ -104,12 +102,6 @@ export function AssistantHistoryContent({
           icon={<FontAwesomeIcon icon={faClipboardCheck} />}
           active={activeMode === 'skills'}
           onClick={onOpenSkills}
-        />
-        <RailRow
-          label="Templates"
-          icon={<FontAwesomeIcon icon={faBookOpenLines} />}
-          active={activeMode === 'templates'}
-          onClick={onOpenTemplates}
         />
       </Stack>
 

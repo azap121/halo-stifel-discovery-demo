@@ -23,7 +23,7 @@ export function createAppliedFilesSource(nodes: CompositedNode[]): SellerIndexSo
 
   return createSellerIndexSource({
     title: 'Files',
-    subtitle: 'Project Atlas / Sandbox workspace - updated structure',
+    subtitle: 'Project Aldgate / Sandbox workspace - updated structure',
     tree,
   });
 }
@@ -67,7 +67,7 @@ function toSellerIndexNode(
     childCategoryId: category.childCategoryId,
     pages: stats.pages,
     size: stats.size,
-    uploadedBy: 'Project Atlas workspace',
+    uploadedBy: 'Project Aldgate workspace',
     updatedAt: 'Jun 18, 2026',
     status,
     previewTitle: stripExtension(name),

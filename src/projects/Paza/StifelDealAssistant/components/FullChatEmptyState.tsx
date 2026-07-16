@@ -10,10 +10,10 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Box, Stack, Typography } from '@mui/material';
 import { HaloButton } from '~/theme/halo/components';
 import ChatComposer from './ChatComposer';
-import { COPY } from '../state/copy';
+import { COPY, GAP_FINDER_PROMPT } from '../state/copy';
 import type { SeatId } from '../state/persona';
 
-export type FullChatEmptyStateMode = 'chat' | 'skills' | 'templates';
+export type FullChatEmptyStateMode = 'chat' | 'skills';
 
 const fadeUpEntranceSx = (delayMs: number, durationMs = 380) => ({
   opacity: 0,
@@ -182,14 +182,14 @@ export default function FullChatEmptyState({
   );
 }
 
-type EmptyStatePrompt = {
+export type EmptyStatePrompt = {
   label: string;
   prompt: string;
   icon: IconDefinition;
   action?: 'select-folder' | 'select-filing' | 'select-brief';
 };
 
-function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
+export function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
   title: string;
   footnote: string;
   prompts: EmptyStatePrompt[];
@@ -197,22 +197,22 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
   if (mode === 'skills') {
     return {
       title: 'What skill should Datasite AI build?',
-      footnote: 'Describe the reusable workflow once. Datasite AI can draft the objective, inputs, checks, templates, and approval path.',
+      footnote: 'Skills and templates are one thing: describe the workflow, or upload the framework it should follow — Datasite AI drafts objective, inputs, checks, and approval path.',
       prompts: [
+        {
+          label: 'Turn my DD request list into a skill',
+          prompt: 'Here is our tech M&A DD request list — turn it into a reusable skill that checks the room against it and flags the gaps before a senior review.',
+          icon: faBookOpenLines,
+        },
         {
           label: 'Churn / NRR response',
           prompt: 'Build a reusable skill for finding support for churn and NRR claims that can be shared with Round 1 buyers.',
-          icon: faBookOpenLines,
+          icon: faTableCells,
         },
         {
           label: 'Source-code disclosure',
           prompt: 'Build a reusable skill for reviewing source-code disclosure requests and routing restricted answers before buyer release.',
           icon: faCommentsQuestion,
-        },
-        {
-          label: 'DPA evidence search',
-          prompt: 'Build a reusable skill for finding DPA, SOC 2, and security evidence while flagging buyer-safe and restricted content.',
-          icon: faTableCells,
         },
         {
           label: 'Round 1 answer drafting',
@@ -223,38 +223,9 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
     };
   }
 
-  if (mode === 'templates') {
-    return {
-      title: 'What template should Datasite AI prepare?',
-      footnote: 'Use firm playbooks and preferred output standards to ground the next agent workflow.',
-      prompts: [
-        {
-          label: 'Q&A response template',
-          prompt: 'Create a Q&A response template for cited buyer answers with disclosure status, owner, and approval notes.',
-          icon: faBookOpenLines,
-        },
-        {
-          label: 'Banker update format',
-          prompt: 'Create a senior banker update template for search findings, unresolved risks, and next review actions.',
-          icon: faCommentsQuestion,
-        },
-        {
-          label: 'ARR diligence checklist',
-          prompt: 'Create an ARR and churn diligence checklist template that agents can use when searching the room.',
-          icon: faTableCells,
-        },
-        {
-          label: 'Disclosure playbook',
-          prompt: 'Create a Round 1 disclosure playbook template for permission checks, restricted files, and legal routing.',
-          icon: faPenLine,
-        },
-      ],
-    };
-  }
-
   return {
     title: 'What should we bring into Project Aldgate?',
-    footnote: 'Firm-level Stifel patterns, last 24 months — Tom and Jaime validate whether they match live workflow.',
+    footnote: 'Firm-level Stifel patterns, last 24 months — the deal team validates whether they match live workflow.',
     prompts:
       seat === 'tom'
         ? [
@@ -272,11 +243,11 @@ function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
               action: 'select-filing',
             },
             {
-              // Tom's headline bet: the supervision layer the operator seat skips today.
-              label: 'State of the room',
-              prompt: 'What moved overnight in Project Aldgate, what is stuck, and what would embarrass us in front of the MD? Make it a brief I could forward unedited.',
+              // Gap-finder replaces the refuted MD-readout brief for the operator seat:
+              // seniors inspect the room; the job is airtight-before-they-look.
+              label: 'Find the gaps',
+              prompt: GAP_FINDER_PROMPT,
               icon: faCommentsQuestion,
-              action: 'select-brief',
             },
             {
               // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.

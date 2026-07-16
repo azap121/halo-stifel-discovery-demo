@@ -28,7 +28,6 @@ interface Props {
   onOpenCitation: (fileId: string) => void;
   seat: SeatId;
   onOpenSkills: () => void;
-  onOpenTemplates: () => void;
   onOpenDocumentFile: (fileId: string) => void;
   onJumpToDocuments: () => void;
   onJumpToQa: () => void;
@@ -53,7 +52,6 @@ export default function AssistantPanel({
   onOpenCitation,
   seat,
   onOpenSkills,
-  onOpenTemplates,
   onOpenDocumentFile,
   onJumpToDocuments,
   onJumpToQa,
@@ -85,7 +83,6 @@ export default function AssistantPanel({
         onNewChat={onNewChat}
         onOpenSearch={openSearchSpotlight}
         onOpenSkills={onOpenSkills}
-        onOpenTemplates={onOpenTemplates}
         onSelectSession={onSelectSession}
       />
       <SearchSpotlightDialog

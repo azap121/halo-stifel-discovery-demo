@@ -250,7 +250,7 @@ export default function RightContextCanvasQaView({
             bgcolor: 'background.defaultAlt',
           }}
         >
-          <Typography sx={{ fontSize: 13, fontWeight: 650 }}>What this is testing with Tom & Jaime</Typography>
+          <Typography sx={{ fontSize: 13, fontWeight: 650 }}>What this is testing with the Stifel deal team</Typography>
           <Stack spacing={0.75}>
             {QA_DISCOVERY_PROMPTS.slice(0, 5).map((prompt) => (
               <Stack key={prompt} direction="row" spacing={0.75} alignItems="flex-start">

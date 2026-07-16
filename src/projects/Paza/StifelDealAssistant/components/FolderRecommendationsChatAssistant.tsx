@@ -4,9 +4,11 @@ import {
   faArrowUpRightAndArrowDownLeftFromCenter,
   faChevronDown,
   faChevronRight,
+  faComments,
   faCommentsQuestion,
   faFileLines,
   faFolder,
+  faFolderTree,
   faMagnifyingGlass,
   faPenLine,
   faScaleBalanced,
@@ -25,6 +27,7 @@ import RightContextCanvasFileDetailView from './RightContextCanvasFileDetailView
 import RightContextCanvasFilesView from './RightContextCanvasFilesView';
 import RightContextCanvasQaView, { type QaFocusTarget } from './RightContextCanvasQaView';
 import SandboxFolderStructureView from './SandboxFolderStructureView';
+import StructureWorkspace, { type AgentDockMode } from './StructureWorkspace';
 import UpdateFolderIndexDialog from './UpdateFolderIndexDialog';
 import {
   SELLER_INDEX_SOURCE,
@@ -52,7 +55,7 @@ import {
 import { BRIEF_SOURCE_FILES, briefPlanSteps, briefRunSteps } from '../state/briefScenario';
 import { filingSaveSteps, filingSteps } from '../state/filingScenario';
 import { initialState, reducer } from '../state/reducer';
-import { DEFAULT_SEAT, PERSONAS, type SeatId } from '../state/persona';
+import { DEFAULT_SEAT, PERSONAS, type SeatId, type WorkspaceLayout } from '../state/persona';
 import type { WorkspaceAction, WorkspaceState } from '../state/types';
 
 type CoreTab = 'ai' | 'documents' | 'qa' | 'review' | 'notes';
@@ -97,6 +100,10 @@ const REVIEWER_DOCUMENT_SECTIONS: DocumentSourceSection[] = [
 
 export default function FolderRecommendationsChatAssistant() {
   const [activeSeat, setActiveSeat] = useState<SeatId>(DEFAULT_SEAT);
+  // v2: each seat carries a default layout (operator → structure-primary, reviewer → chat-
+  // primary); the top-bar toggle flips it live in-session (S3/C in the paradigm plan).
+  const [workspaceLayout, setWorkspaceLayout] = useState<WorkspaceLayout>(PERSONAS[DEFAULT_SEAT].defaultLayout);
+  const [agentDockMode, setAgentDockMode] = useState<AgentDockMode>('docked');
   const [activeCoreTab, setActiveCoreTab] = useState<CoreTab>('ai');
   const [assistantRailMode, setAssistantRailMode] = useState<AssistantRailMode>('chat');
   const [sessions, setSessions] = useState<AiSession[]>(() => createInitialSessions());
@@ -146,6 +153,8 @@ export default function FolderRecommendationsChatAssistant() {
       fileIds: current.fileIds.includes(fileId) ? current.fileIds : [...current.fileIds, fileId],
       activeFileId: fileId,
       open: true,
+      // One click → full-screen readable preview; restore shrinks to the side rail.
+      displayMode: 'expanded',
     }));
   }, []);
 
@@ -242,6 +251,8 @@ export default function FolderRecommendationsChatAssistant() {
     // Seats never share a mid-flight conversation: switching resets the workspace.
     clearReviewTransitionTimers();
     setActiveSeat(seat);
+    setWorkspaceLayout(PERSONAS[seat].defaultLayout);
+    setAgentDockMode('docked');
     setSessions(createInitialSessions());
     setDraftSession(createDraftSession());
     setActiveSessionId(DRAFT_SESSION_ID);
@@ -413,24 +424,22 @@ export default function FolderRecommendationsChatAssistant() {
     }
   }, [clearReviewTransitionTimers, dispatch, setReviewTransitionTimer, updateActiveSession]);
 
+  // Session invariant (Tom, 2026-07-16): file previews open full-screen in ONE click —
+  // never a small-text pane overlaying the folder structure. Restore shrinks it back.
   const handleOpenCitation = useCallback((fileId: string) => {
     clearReviewTransitionTimers();
     const tab = `file:${fileId}` as RightCanvasTab;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     updateActiveSession((session) => ({
       ...session,
       rightCanvasOpen: true,
-      rightCanvasDisplayMode: 'default',
+      rightCanvasDisplayMode: 'expanded',
       openRightCanvasTabs: session.openRightCanvasTabs.includes(tab)
         ? session.openRightCanvasTabs
         : [...session.openRightCanvasTabs, tab],
       activeRightCanvasTab: tab,
     }));
-    setRightCanvasMotion(reducedMotion ? 'idle' : 'entering-from-right');
-    if (!reducedMotion) {
-      setReviewTransitionTimer(() => setRightCanvasMotion('idle'), REVIEW_ENTER_MS);
-    }
-  }, [clearReviewTransitionTimers, setReviewTransitionTimer, updateActiveSession]);
+    setRightCanvasMotion('idle');
+  }, [clearReviewTransitionTimers, updateActiveSession]);
 
   const handleShowRightCanvas = useCallback(() => {
     clearReviewTransitionTimers();
@@ -481,9 +490,12 @@ export default function FolderRecommendationsChatAssistant() {
 
   const handleAddRightCanvasTab = useCallback((tab: RightCanvasTab) => {
     clearReviewTransitionTimers();
+    const isFilePreview = tab.startsWith('file:');
     updateActiveSession((session) => ({
       ...session,
       rightCanvasOpen: true,
+      // File previews take the full canvas in one click (Tom's viewer invariant).
+      rightCanvasDisplayMode: isFilePreview ? 'expanded' : session.rightCanvasDisplayMode,
       openRightCanvasTabs: session.openRightCanvasTabs.includes(tab)
         ? session.openRightCanvasTabs
         : [...session.openRightCanvasTabs, tab],
@@ -492,24 +504,20 @@ export default function FolderRecommendationsChatAssistant() {
     setRightCanvasMotion('idle');
   }, [clearReviewTransitionTimers, updateActiveSession]);
 
-  const openAssistantBuilderPage = useCallback((mode: Extract<AssistantRailMode, 'skills' | 'templates'>) => {
+  const openSkillsPage = useCallback(() => {
     clearReviewTransitionTimers();
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setAssistantRailMode(mode);
+    setAssistantRailMode('skills');
     setActiveCoreTab('ai');
-    updateActiveSession((session) => {
-      const openTabs = [...session.openRightCanvasTabs];
-      (['skills', 'templates'] as const).forEach((tab) => {
-        if (!openTabs.includes(tab)) openTabs.push(tab);
-      });
-      return {
-        ...session,
-        rightCanvasOpen: true,
-        rightCanvasDisplayMode: 'default',
-        openRightCanvasTabs: openTabs,
-        activeRightCanvasTab: mode,
-      };
-    });
+    updateActiveSession((session) => ({
+      ...session,
+      rightCanvasOpen: true,
+      rightCanvasDisplayMode: 'default',
+      openRightCanvasTabs: session.openRightCanvasTabs.includes('skills')
+        ? session.openRightCanvasTabs
+        : [...session.openRightCanvasTabs, 'skills'],
+      activeRightCanvasTab: 'skills',
+    }));
     setRightCanvasMotion(reducedMotion ? 'idle' : 'entering-from-right');
     if (!reducedMotion) {
       setReviewTransitionTimer(() => setRightCanvasMotion('idle'), REVIEW_ENTER_MS);
@@ -539,6 +547,11 @@ export default function FolderRecommendationsChatAssistant() {
   const handleSelectRightCanvasTab = useCallback((tab: RightCanvasTab) => {
     updateActiveSession((session) => ({ ...session, activeRightCanvasTab: tab }));
     setRightCanvasMotion('idle');
+  }, [updateActiveSession]);
+
+  // Structure layout: deselect all tabs and return the room index to the stage.
+  const handleShowStructureIndex = useCallback(() => {
+    updateActiveSession((session) => ({ ...session, activeRightCanvasTab: null }));
   }, [updateActiveSession]);
 
   const handleCloseRightCanvasTab = useCallback((tab: RightCanvasTab) => {
@@ -696,6 +709,34 @@ export default function FolderRecommendationsChatAssistant() {
               </Box>
             </Tooltip>
           ))}
+          <Box sx={{ width: 8 }} />
+          {([
+            { layout: 'structure' as const, icon: faFolderTree, label: 'Room-first — the index stays on stage, agent docked right' },
+            { layout: 'chat' as const, icon: faComments, label: 'Chat-first — conversation on stage, context canvas right' },
+          ]).map(({ layout, icon, label }) => (
+            <Tooltip key={layout} title={label}>
+              <Box
+                component="button"
+                aria-pressed={workspaceLayout === layout}
+                onClick={() => setWorkspaceLayout(layout)}
+                sx={{
+                  border: '1px solid',
+                  borderColor: workspaceLayout === layout ? 'text.primary' : 'divider',
+                  bgcolor: workspaceLayout === layout ? 'text.primary' : 'transparent',
+                  color: workspaceLayout === layout ? 'background.paper' : 'text.secondary',
+                  borderRadius: '999px',
+                  px: 1,
+                  py: 0.4,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                <FontAwesomeIcon icon={icon} style={{ fontSize: 12 }} />
+              </Box>
+            </Tooltip>
+          ))}
         </Stack>
       }
       hideNotifications
@@ -733,7 +774,33 @@ export default function FolderRecommendationsChatAssistant() {
             bgcolor: 'background.paper',
           }}
         >
-          {activeCoreTab === 'ai' ? (
+          {activeCoreTab === 'ai' && workspaceLayout === 'structure' ? (
+            <StructureWorkspace
+              state={state}
+              dispatch={dispatch}
+              seat={activeSeat}
+              openTabs={openRightCanvasTabs}
+              activeTab={activeRightCanvasTab}
+              dockMode={agentDockMode}
+              onDockModeChange={setAgentDockMode}
+              onNewChat={startNewChat}
+              onOpenSkillsPage={openSkillsPage}
+              onViewPlan={handleViewValidationPlan}
+              onApprovePlan={handleApproveValidationPlan}
+              onOpenSavedFiles={handleOpenSavedFiles}
+              onOpenQaItem={handleOpenQaItem}
+              onOpenFilingReview={handleOpenFilingReview}
+              onOpenCitation={handleOpenCitation}
+              onAddTab={handleAddRightCanvasTab}
+              onSelectTab={handleSelectRightCanvasTab}
+              onCloseTab={handleCloseRightCanvasTab}
+              onShowIndex={handleShowStructureIndex}
+              notesByRowId={qaNotesByRowId}
+              onNoteChange={handleQaNoteChange}
+              selectedQaItemId={selectedQaItemId}
+            />
+          ) : null}
+          {activeCoreTab === 'ai' && workspaceLayout === 'chat' ? (
             <AiWorkspace
               activeSessionId={activeSessionId}
               activeMode={assistantRailMode}
@@ -761,8 +828,7 @@ export default function FolderRecommendationsChatAssistant() {
               onJumpToDocuments={handleJumpToDocuments}
               onJumpToQa={handleJumpToQa}
               onJumpToNotes={handleJumpToNotes}
-              onOpenSkillsPage={() => openAssistantBuilderPage('skills')}
-              onOpenTemplatesPage={() => openAssistantBuilderPage('templates')}
+              onOpenSkillsPage={openSkillsPage}
               onShowRightCanvas={handleShowRightCanvas}
               onHideRightCanvas={handleHideRightCanvas}
               onExpandRightCanvas={handleExpandRightCanvas}
@@ -843,7 +909,6 @@ function AiWorkspace({
   onJumpToQa,
   onJumpToNotes,
   onOpenSkillsPage,
-  onOpenTemplatesPage,
   onShowRightCanvas,
   onHideRightCanvas,
   onExpandRightCanvas,
@@ -882,7 +947,6 @@ function AiWorkspace({
   onJumpToQa: () => void;
   onJumpToNotes: () => void;
   onOpenSkillsPage: () => void;
-  onOpenTemplatesPage: () => void;
   onShowRightCanvas: () => void;
   onHideRightCanvas: () => void;
   onExpandRightCanvas: () => void;
@@ -933,7 +997,6 @@ function AiWorkspace({
           onOpenCitation={onOpenCitation}
           seat={seat}
           onOpenSkills={onOpenSkillsPage}
-          onOpenTemplates={onOpenTemplatesPage}
           onOpenDocumentFile={onOpenDocumentFile}
           onJumpToDocuments={onJumpToDocuments}
           onJumpToQa={onJumpToQa}
@@ -1737,7 +1800,7 @@ function NotesTab() {
 
           <NotesCard
             title="Search behavior to observe"
-            body="Does the deal team type a single keyword such as churn, or naturally ask a richer question like finding support for churn and NRR claims that can be shared with Round 1 buyers? Watch whether Tom and Jaime differ."
+            body="Does the deal team type a single keyword such as churn, or naturally ask a richer question like finding support for churn and NRR claims that can be shared with Round 1 buyers? Watch whether the seats differ."
           />
           <NotesCard
             title="One-input hypothesis"

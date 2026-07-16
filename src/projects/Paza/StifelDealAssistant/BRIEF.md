@@ -1,23 +1,23 @@
-# Stifel Deal Assistant — Tom & Jaime Discovery
+# Stifel Deal Assistant — Discovery Prototype (v2, structure-first)
 
 ## Intent
 
-Adapt the William Blair Robbin agentic prototype (Datasite AI chat + right context canvas) into the Stifel discovery scaffold: one prototype both Tom Koula (Associate, process owner) and Jaime Bergaz (Analyst, room operator) can interact with, on the synthetic Project Aldgate sell-side software mandate with four parallel bidder groups (Falcon, Kestrel, Harrier, Osprey).
+Adapt the William Blair Robbin agentic prototype (Datasite AI chat + right context canvas) into the Stifel discovery scaffold, on the synthetic Project Aldgate sell-side software mandate with four parallel bidder groups (Falcon, Kestrel, Harrier, Osprey).
 
-## Status: telemetry-calibrated (pre-session pass, 2026-07-16)
+## Status: v2 paradigm pass (post-session, 2026-07-16)
 
-The 2026-07-16 Snowflake telemetry inverted the original seat hypothesis (the Associate seat does the raw operator work; the Analyst seat never touches the platform — Q&A runs over email in 11 of 12 multi-bidder rooms). The pre-session quick wins from `manda-aOS/discovery/stifel-tom-koula-jaime-bergaz/03-prototype-shaping-plan.md` are applied:
+The 2026-07-16 session (Tom Koula + Freddy — NOT Jaime Bergaz as prepped; Freddy's surname/role is an open follow-up) reset the design: Tom named chat-front-and-centre a **"black box"** — operators live in folder structure. The filing flow was "stellar" precisely because it pays off as a tree diff. v2 implements `manda-aOS/discovery/stifel-tom-koula-jaime-bergaz/13-prototype-v2-paradigm-plan.md` stages S and M:
 
-- Evidence chips show real firm-level aggregates (`qaTriageData.ts`) — aggregate-only; named-user numbers never appear.
-- Seats relabeled: Tom = "Associate · runs the room" (in-room operator), Jaime = "Analyst · works ahead of the room" (outside-the-room bridge).
-- The scripted flow is reframed as the email bridge: forwarded bidder Q&A thread → cited, governed batch, approval-gated.
-- Headline bets: Tom = "State of the room" (the supervision layer he skips); Jaime = email Q&A ingestion.
-
-Post-session iterations (bidder-group scaffolding flow, explicit email-parse step, MD-brief artifact, outside-the-room canvas concepts) are queued in the shaping plan §7. A few `rightCanvasFileData.ts` fixture markers remain — the synthetic Aldgate index was kept deliberately (plausible; telemetry doesn't contradict it).
+- **S1 — viewer killed.** Every file open (citation chips, Q&A table, documents, index tree) is a one-click full-screen takeover with readable text — never a small-text overlay occluding the structure. Restore shrinks back.
+- **S2 — Skills + Templates merged** into one Skills surface ("templates and skills are essentially the same thing") with a visible framework/template upload affordance (stub) — upload a DD request list, get a draft skill.
+- **S3 — seat-default layouts.** `state/persona.ts` carries `defaultLayout` per seat (Tom → structure-primary, Analyst → chat-primary); a top-bar toggle flips it live. Stale "Jaime" seat replaced by a neutral "Deal Analyst" seat pending Freddy's role confirmation.
+- **M1 — Layout A (`components/StructureWorkspace.tsx`).** For the operator seat the room index is the permanent main surface (Excel-like); the agent is a docked right rail, collapsible and expandable to full screen. Implementation inverts the existing composition: the right-canvas tab state drives the MAIN pane; chat becomes the rail.
+- **M2 — flow entries re-anchored from the structure.** An unfiled-uploads banner on the index launches the filing flow ("File with Datasite AI"); a "Find the gaps" affordance runs the gap-finder (scripted reply — the pivot from the refuted MD-readout brief: airtight-before-the-senior-looks). Q&A bridge stays chat-anchored. Tom's featured cards swap "State of the room" for "Find the gaps"; the brief flow remains featured on the Analyst seat.
+- **M3 — transition grammar.** Structural payloads land on the tree in place (filing plan opens as a main-pane tab with an announcement bar; Index pill returns); after apply, the resting index shows the applied structure. Expanding the agent to full screen docks back automatically when a structural tab opens.
 
 ## Seat model
 
-Top-bar toggle switches the signed-in persona (Tom ↔ Jaime) and resets the workspace so seats never share a mid-flight conversation. The switcher toggles where the work lives relative to the room, not seniority. All assistant copy is seat-neutral ("you", "the deal team"). See `state/persona.ts`.
+Top-bar toggle switches the signed-in persona (Tom ↔ Deal Analyst) and resets the workspace so seats never share a mid-flight conversation. Seat switching also resets the layout to the seat's default. All assistant copy is seat-neutral ("you", "the deal team"). See `state/persona.ts`.
 
 ## Design question (carried from the prep pack)
 
@@ -25,13 +25,12 @@ Would a Stifel deal team let an agent run governed Q&A triage — and stage the 
 
 ## Scripted flows
 
-Three full scripted flows now exist:
-
 1. **Email Q&A bridge** (featured card, both seats): prompt → editable 7-phase plan (approval-gated) → animated execution → cited Q&A triage table → save batch.
-2. **Batch-upload filing** ("File my latest upload", Tom's seat only): prompt → thinking steps → filing plan proposal (14 files filed, 2 new folders, 2 renames, 4 held) → tree-diff review in the "Filing plan" canvas tab (editable: rename, add folder, remove proposals) → "Apply filing plan" confirm dialog → save steps → applied. Built by reactivating the dormant folder-recommendation machinery (ChangeTree/FolderReviewWorkspace/compositeTree) inherited from `../FolderRecommendationsChatAssistant`; fixture in `state/filingScenario.ts`.
-3. **State of the room** (both seats): prompt → editable 6-phase brief plan (approval-gated, brief-specific copy in the plan card and Plan tab) → run steps → structured `BriefReadoutCard`: moved / stuck / would-embarrass-us sections, each line with view-only citation chips that open the source in the file-preview canvas (Access Log Extract, Staging Manifest, Q&A SLA Tracker, Disclosure Log — `BRIEF_SOURCE_FILES`), plus a Copy-brief button. Fixture in `state/briefScenario.ts`.
+2. **Batch-upload filing** ("File my latest upload" / index banner, Tom's seat): prompt → thinking steps → filing plan proposal (14 files filed, 2 new folders, 2 renames, 4 held) → tree-diff review (main pane in structure layout; "Filing plan" canvas tab in chat layout; editable: rename, add folder, remove proposals) → "Apply filing plan" confirm dialog → save steps → applied, resting index shows the updated structure. Machinery: ChangeTree/FolderReviewWorkspace/compositeTree; fixture in `state/filingScenario.ts`.
+3. **State of the room** (Analyst seat featured; de-featured for Tom per session verdict): editable 6-phase brief plan → run steps → structured `BriefReadoutCard` with citation chips that open sources full-screen in one click (`BRIEF_SOURCE_FILES`), plus Copy-brief.
+4. **Gap-finder** (scripted reply, Tom's seat): "Find the gaps" (featured card + index affordance) → predicted request-list gaps + a red-flag inconsistency, framed defensively ("your gap list, not theirs"). Reducer `getScriptedReply`, prompt in `state/copy.ts` (`GAP_FINDER_PROMPT`). Full index-annotated gap review is L2 in the paradigm plan — build only if the concept mock lands.
 
-The `flow: 'qa' | 'filing' | 'brief'` field on `WorkspaceState` disambiguates the shared stage machine per chat session. "Stage the client drop" returns a scripted text reply (reducer `getScriptedReply`).
+The `flow: 'qa' | 'filing' | 'brief'` field on `WorkspaceState` disambiguates the shared stage machine per chat session. "Stage the client drop" also returns a scripted text reply.
 
 ## Lineage
 

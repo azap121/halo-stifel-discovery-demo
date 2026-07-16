@@ -36,7 +36,7 @@ import { findSellerFileById, registerRuntimeSellerFiles, type SellerIndexSource 
 import { selectCompositedTree } from '../state/reducer';
 import type { WorkspaceAction, WorkspaceState } from '../state/types';
 
-type BaseRightCanvasTab = 'validation-plan' | 'enhanced-index' | 'filing-review' | 'files' | 'qa' | 'skills' | 'templates';
+type BaseRightCanvasTab = 'validation-plan' | 'enhanced-index' | 'filing-review' | 'files' | 'qa' | 'skills';
 type FilePreviewCanvasTab = `file:${string}`;
 
 export type RightCanvasTab = BaseRightCanvasTab | FilePreviewCanvasTab;
@@ -95,11 +95,6 @@ const RIGHT_CANVAS_TAB_META: Record<BaseRightCanvasTab, { label: string; icon: I
     icon: faClipboardCheck,
     closeLabel: 'Remove Skills tab',
   },
-  templates: {
-    label: 'Templates',
-    icon: faBookOpenLines,
-    closeLabel: 'Remove Templates tab',
-  },
 };
 
 function makeFilePreviewCanvasTab(fileId: string): FilePreviewCanvasTab {
@@ -130,10 +125,7 @@ function getRightCanvasTabMeta(tab: RightCanvasTab): { label: string; icon: Icon
 
 export function getComposerPlaceholderForRightTab(tab: RightCanvasTab | null) {
   if (tab === 'skills') {
-    return 'Describe the reusable skill you want Datasite AI to create...';
-  }
-  if (tab === 'templates') {
-    return 'Upload templates or describe the playbook/output standard you want agents to use...';
+    return 'Describe a reusable skill, or upload the framework or template it should follow...';
   }
   return undefined;
 }
@@ -343,18 +335,7 @@ export default function RightContextCanvas({
               </ListItemIcon>
               <ListItemText
                 primary="Skills"
-                secondary="Create reusable agent instructions"
-                primaryTypographyProps={{ fontSize: 13 }}
-                secondaryTypographyProps={{ fontSize: 12 }}
-              />
-            </MenuItem>
-            <MenuItem onClick={() => addContextTab('templates')}>
-              <ListItemIcon>
-                <FontAwesomeIcon icon={faBookOpenLines} style={{ fontSize: 15 }} />
-              </ListItemIcon>
-              <ListItemText
-                primary="Templates"
-                secondary="Ground agents in firm playbooks"
+                secondary="Reusable workflows grounded in your templates"
                 primaryTypographyProps={{ fontSize: 13 }}
                 secondaryTypographyProps={{ fontSize: 12 }}
               />
@@ -606,7 +587,7 @@ function ExpandedCanvasAssistantDock({
   );
 }
 
-function ContextTabPill({
+export function ContextTabPill({
   tab,
   selected,
   onSelect,
@@ -683,7 +664,7 @@ function ContextTabPill({
   );
 }
 
-function RightCanvasTabContent({
+export function RightCanvasTabContent({
   activeTab,
   state,
   dispatch,
@@ -779,10 +760,6 @@ function RightCanvasTabContent({
 
   if (activeTab === 'skills') {
     return <SkillsContextView bottomInset={bottomInset} />;
-  }
-
-  if (activeTab === 'templates') {
-    return <TemplatesContextView bottomInset={bottomInset} />;
   }
 
   if (isFilePreviewCanvasTab(activeTab)) {
@@ -881,68 +858,144 @@ function RightCanvasEmptyState({ onAddTab }: { onAddTab: (tab: RightCanvasTab) =
           >
             Skills
           </HaloButton>
-          <HaloButton
-            size="small"
-            variant="outlined"
-            startIcon={<FontAwesomeIcon icon={faBookOpenLines} />}
-            onClick={() => onAddTab('templates')}
-            sx={{ textTransform: 'none' }}
-          >
-            Templates
-          </HaloButton>
         </Stack>
       </Stack>
     </Box>
   );
 }
 
+// One concept, per the 2026-07-16 session: a skill = the reusable instructions PLUS the
+// framework/template it follows. Upload the artifact, get a skill; describe the workflow,
+// get a skill. No separate Templates surface.
+const SKILL_LIBRARY = [
+  {
+    name: 'Churn / NRR buyer response',
+    grounding: 'ARR / churn analysis checklist',
+    status: 'Firm-shared',
+  },
+  {
+    name: 'Source-code disclosure review',
+    grounding: 'Round 1 disclosure rules',
+    status: 'Firm-shared',
+  },
+  {
+    name: 'DPA / SOC 2 evidence search',
+    grounding: 'Q&A response template',
+    status: 'Draft',
+  },
+  {
+    name: 'Senior banker update',
+    grounding: 'Banker update format',
+    status: 'Firm-shared',
+  },
+] as const;
+
 function SkillsContextView({ bottomInset }: { bottomInset: number }) {
+  const [pendingUpload, setPendingUpload] = useState<'idle' | 'processing' | 'ready'>('idle');
+
+  useEffect(() => {
+    if (pendingUpload !== 'processing') return undefined;
+    const timer = window.setTimeout(() => setPendingUpload('ready'), 1600);
+    return () => window.clearTimeout(timer);
+  }, [pendingUpload]);
+
   return (
     <ContextWorkspaceShell
       title="Skills"
-      subtitle="Create reusable instructions that teach Datasite AI agents how to perform specific dealroom tasks."
+      subtitle="A skill is a reusable workflow plus the firm framework or template it follows — describe it once, or upload the artifact your team already uses."
       bottomInset={bottomInset}
     >
+      <Stack
+        spacing={1.25}
+        alignItems="flex-start"
+        sx={{
+          border: '1px dashed',
+          borderColor: 'text.disabled',
+          borderRadius: 2,
+          p: 2,
+          bgcolor: 'background.default',
+        }}
+      >
+        <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.disabled', textTransform: 'uppercase' }}>
+          Bring your own framework
+        </Typography>
+        <Typography sx={{ fontSize: 14, fontWeight: 600, color: 'text.primary' }}>
+          Upload a framework or template
+        </Typography>
+        <Typography sx={{ fontSize: 12.5, lineHeight: 1.55, color: 'text.secondary' }}>
+          Drop a DD request list, Excel modelling framework, response template, or playbook.
+          Datasite AI turns it into a skill with full room context — cited outputs follow your
+          structure, wording, and approval path, and the skill can be shared firm-wide.
+        </Typography>
+        <HaloButton
+          size="small"
+          variant="outlined"
+          startIcon={<FontAwesomeIcon icon={faBookOpenLines} />}
+          disabled={pendingUpload === 'processing'}
+          onClick={() => setPendingUpload('processing')}
+          sx={{ textTransform: 'none' }}
+        >
+          {pendingUpload === 'processing' ? 'Reading framework...' : 'Upload framework or template'}
+        </HaloButton>
+        {pendingUpload !== 'idle' ? (
+          <Typography sx={{ fontSize: 12.5, color: pendingUpload === 'ready' ? 'text.primary' : 'text.secondary' }}>
+            {pendingUpload === 'ready'
+              ? 'Tech M&A DD request list v4.xlsx — draft skill ready: "Check the room against our request list". Review and approve before first run.'
+              : 'Tech M&A DD request list v4.xlsx — classifying against Project Aldgate sources...'}
+          </Typography>
+        ) : null}
+      </Stack>
+
+      <Stack spacing={1}>
+        <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.disabled', textTransform: 'uppercase' }}>
+          Firm skills
+        </Typography>
+        {SKILL_LIBRARY.map((skill) => (
+          <Stack
+            key={skill.name}
+            direction="row"
+            alignItems="center"
+            spacing={1.25}
+            sx={{
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 2,
+              px: 1.5,
+              py: 1.25,
+              bgcolor: 'background.paper',
+            }}
+          >
+            <Stack spacing={0.25} sx={{ minWidth: 0, flex: 1 }}>
+              <Typography sx={{ fontSize: 13.5, fontWeight: 600, color: 'text.primary' }}>
+                {skill.name}
+              </Typography>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                Follows: {skill.grounding}
+              </Typography>
+            </Stack>
+            <Typography
+              sx={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: 'text.secondary',
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: '999px',
+                px: 1,
+                py: 0.25,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {skill.status}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+
       <ContextWorkspaceSection
         eyebrow="Create from natural language"
         title="Describe the task once, then let agents form the skill"
-        body="The deal team can ask for a reusable Stifel workflow such as a Churn / NRR buyer-response skill. Datasite AI turns the request into objective, inputs, permission checks, output format, and approval checkpoints."
-      />
-      <ContextWorkspaceSection
-        eyebrow="Suggested skills"
-        title="Stifel tech M&A starters"
-        body="Churn / NRR buyer response; source-code disclosure review; open-source license check; GDPR / DPA evidence search; Round 1 buyer-safe answer drafting."
-      />
-      <ContextWorkspaceSection
-        eyebrow="Agent journey"
-        title="Draft skill build plan"
-        body="Infer the objective, inspect available room sources, attach the right templates, define human approvals, and save the finished skill for future rooms."
-      />
-    </ContextWorkspaceShell>
-  );
-}
-
-function TemplatesContextView({ bottomInset }: { bottomInset: number }) {
-  return (
-    <ContextWorkspaceShell
-      title="Templates"
-      subtitle="Add firm-approved playbooks, checklists, and output standards that agents can reference during dealroom work."
-      bottomInset={bottomInset}
-    >
-      <ContextWorkspaceSection
-        eyebrow="Upload or describe"
-        title="Bring Stifel playbooks into Datasite AI"
-        body="The user can upload response templates or describe the output standard they want, then agents classify the template and connect it to search, Q&A, disclosure, and reporting workflows."
-      />
-      <ContextWorkspaceSection
-        eyebrow="Template categories"
-        title="Reusable dealroom standards"
-        body="Q&A response templates; technology M&A diligence playbooks; Round 1 disclosure rules; senior banker update format; ARR / churn analysis checklist; source-code and IP review checklist."
-      />
-      <ContextWorkspaceSection
-        eyebrow="Agent grounding"
-        title="Preferred outputs, not generic answers"
-        body="When Datasite AI runs a skill, it references the relevant firm template so cited outputs follow the banker’s expected structure, wording, and approval path."
+        body="Ask for a reusable workflow — Datasite AI drafts the objective, inputs, permission checks, output format, and approval checkpoints. Refine it, then share it so the whole team runs the same play."
       />
     </ContextWorkspaceShell>
   );
