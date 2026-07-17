@@ -68,6 +68,7 @@ export default function FolderReviewWorkspace({ state, dispatch, autoFocusDelayM
         headingRef={headingRef}
         addFolderDisabled={applied || !pinnedAddTarget}
         applied={applied}
+        variant={state.filingVariant}
         onAddFolder={beginPinnedAddFolder}
         onDiscard={() => dispatch({ type: 'DISCARD_CHANGES' })}
         onUpdate={() => dispatch({ type: 'BEGIN_UPDATE' })}

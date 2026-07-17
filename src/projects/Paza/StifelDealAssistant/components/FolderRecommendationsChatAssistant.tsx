@@ -53,7 +53,7 @@ import {
   saveSteps,
 } from '../state/timing';
 import { BRIEF_SOURCE_FILES, briefPlanSteps, briefRunSteps } from '../state/briefScenario';
-import { filingSaveSteps, filingSteps } from '../state/filingScenario';
+import { getFilingSpec } from '../state/filingVariants';
 import { initialState, reducer } from '../state/reducer';
 import { DEFAULT_SEAT, PERSONAS, type SeatId, type WorkspaceLayout } from '../state/persona';
 import type { WorkspaceAction, WorkspaceState } from '../state/types';
@@ -288,7 +288,13 @@ export default function FolderRecommendationsChatAssistant() {
       return;
     }
 
-    const createsOrUpdatesThread = action.type === 'SELECT_FOLDER_PROMPT' || action.type === 'SELECT_FILING_PROMPT' || action.type === 'SELECT_BRIEF_PROMPT' || action.type === 'CHAT_PROMPT_SUBMITTED';
+    const createsOrUpdatesThread =
+      action.type === 'SELECT_FOLDER_PROMPT' ||
+      action.type === 'SELECT_FILING_PROMPT' ||
+      action.type === 'SELECT_RETRO_FILING_PROMPT' ||
+      action.type === 'SELECT_CLIENT_DROP_PROMPT' ||
+      action.type === 'SELECT_BRIEF_PROMPT' ||
+      action.type === 'CHAT_PROMPT_SUBMITTED';
     const nextTitle = getSessionTitleForAction(action);
 
     if (activeSessionId === DRAFT_SESSION_ID) {
@@ -355,7 +361,7 @@ export default function FolderRecommendationsChatAssistant() {
     if (state.stage !== 'chat-processing-recommendation') return undefined;
     const processingStepCount =
       state.flow === 'filing'
-        ? filingSteps.length
+        ? getFilingSpec(state.filingVariant).steps.length
         : state.flow === 'brief'
           ? briefRunSteps.length
           : recommendationSteps.length;
@@ -370,7 +376,7 @@ export default function FolderRecommendationsChatAssistant() {
   useEffect(() => {
     if (activeCoreTab !== 'ai') return undefined;
     if (state.stage !== 'save-processing') return undefined;
-    const saveStepCount = state.flow === 'filing' ? filingSaveSteps.length : saveSteps.length;
+    const saveStepCount = state.flow === 'filing' ? getFilingSpec(state.filingVariant).saveSteps.length : saveSteps.length;
     if (state.saveStepIndex < saveStepCount) {
       const timer = window.setTimeout(() => dispatch({ type: 'SAVE_STEP_DONE' }), SAVE_STEP_MS);
       return () => window.clearTimeout(timer);
@@ -873,6 +879,7 @@ export default function FolderRecommendationsChatAssistant() {
         <UpdateFolderIndexDialog
           open={state.stage === 'confirm-update'}
           flow={state.flow}
+          filingVariant={state.filingVariant}
           onCancel={() => dispatch({ type: 'CANCEL_UPDATE' })}
           onConfirm={() => dispatch({ type: 'CONFIRM_UPDATE' })}
         />
@@ -2205,6 +2212,8 @@ function createFolderOverviewCopy(folder: SellerIndexFolder, files: SellerIndexF
 function getSessionTitleForAction(action: WorkspaceAction) {
   if (action.type === 'SELECT_FOLDER_PROMPT') return 'Triage buyer questions';
   if (action.type === 'SELECT_FILING_PROMPT') return 'File the latest upload';
+  if (action.type === 'SELECT_RETRO_FILING_PROMPT') return 'Tidy the existing filing';
+  if (action.type === 'SELECT_CLIENT_DROP_PROMPT') return 'Client drop review';
   if (action.type === 'SELECT_BRIEF_PROMPT') return 'State of the room';
   if (action.type === 'CHAT_PROMPT_SUBMITTED') {
     const prompt = action.prompt.trim();

@@ -132,6 +132,8 @@ export default function AssistantPanel({
               onContextChange={({ fileIds, folderIds }) => dispatch({ type: 'SET_CONTEXT_REFERENCES', fileIds, folderIds })}
               onSelectFolderPrompt={() => dispatch({ type: 'SELECT_FOLDER_PROMPT' })}
               onSelectFilingPrompt={() => dispatch({ type: 'SELECT_FILING_PROMPT' })}
+              onSelectRetroPrompt={() => dispatch({ type: 'SELECT_RETRO_FILING_PROMPT' })}
+              onSelectClientDropPrompt={() => dispatch({ type: 'SELECT_CLIENT_DROP_PROMPT' })}
               onSelectBriefPrompt={() => dispatch({ type: 'SELECT_BRIEF_PROMPT' })}
               seat={seat}
             />

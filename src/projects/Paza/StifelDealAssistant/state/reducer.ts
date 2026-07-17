@@ -1,7 +1,7 @@
 import { COPY } from './copy';
 import { projectScenario } from './fixtures';
 import { BRIEF_COPY, BRIEF_PLAN, briefPlanSteps, briefRunSteps } from './briefScenario';
-import { FILING_COPY, filingScenario, filingSaveSteps, filingSteps } from './filingScenario';
+import { getFilingSpec, type FilingVariant } from './filingVariants';
 import { planFormationSteps, recommendationSteps, saveSteps } from './timing';
 import { createDefaultValidationPlan } from './validationPlan';
 import type { ValidationPlanPhase, WorkspaceAction, WorkspaceState } from './types';
@@ -17,6 +17,7 @@ import { track } from './track';
 export const initialState: WorkspaceState = {
   stage: 'chat-empty',
   flow: 'qa',
+  filingVariant: 'uploads',
   assistantMode: 'full',
   messages: [],
   validationPlan: createDefaultValidationPlan(),
@@ -152,16 +153,28 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
       };
 
     case 'SELECT_FILING_PROMPT':
-      track('stifel_deal_assistant.prompt.select', { prompt: 'file-latest-upload' });
+    case 'SELECT_RETRO_FILING_PROMPT':
+    case 'SELECT_CLIENT_DROP_PROMPT': {
+      const variant: FilingVariant =
+        action.type === 'SELECT_RETRO_FILING_PROMPT'
+          ? 'retro'
+          : action.type === 'SELECT_CLIENT_DROP_PROMPT'
+            ? 'client-drop'
+            : 'uploads';
+      const spec = getFilingSpec(variant);
+      track('stifel_deal_assistant.prompt.select', {
+        prompt: variant === 'uploads' ? 'file-latest-upload' : variant === 'retro' ? 'retro-filing' : 'client-drop',
+      });
       return {
         ...state,
         stage: 'chat-processing-recommendation',
         flow: 'filing',
+        filingVariant: variant,
         assistantMode: 'full',
         recommendationStepIndex: 0,
         rationaleExpanded: false,
-        proposals: filingScenario.proposals,
-        tree: filingScenario.nodes,
+        proposals: spec.scenario.proposals,
+        tree: spec.scenario.nodes,
         localProposals: [],
         overrides: {},
         collapsedNodeIds: [],
@@ -172,19 +185,20 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
         structureApplied: false,
         messages: [
           {
-            id: 'user-filing-prompt',
+            id: `user-filing-prompt-${variant}`,
             role: 'user',
             kind: 'text',
-            content: FILING_COPY.userPrompt,
+            content: spec.copy.userPrompt,
           },
           {
-            id: 'assistant-filing-thinking',
+            id: `assistant-filing-thinking-${variant}`,
             role: 'assistant',
             kind: 'thinking',
-            content: FILING_COPY.formingMessage,
+            content: spec.copy.formingMessage,
           },
         ],
       };
+    }
 
     case 'SELECT_BRIEF_PROMPT':
       track('stifel_deal_assistant.prompt.select', { prompt: 'state-of-the-room' });
@@ -318,7 +332,7 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
     case 'PROCESSING_STEP_DONE': {
       const stepCap =
         state.flow === 'filing'
-          ? filingSteps.length
+          ? getFilingSpec(state.filingVariant).steps.length
           : state.flow === 'brief'
             ? briefRunSteps.length
             : recommendationSteps.length;
@@ -349,12 +363,13 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
         };
       }
       if (state.flow === 'filing') {
-        track('stifel_deal_assistant.filing_plan.ready', { moves: 14, newFolders: 2, renames: 2, held: 4 });
+        const spec = getFilingSpec(state.filingVariant);
+        track('stifel_deal_assistant.filing_plan.ready', { variant: state.filingVariant });
         return {
           ...state,
           stage: 'proposal-ready',
           assistantMode: 'full',
-          recommendationStepIndex: filingSteps.length,
+          recommendationStepIndex: spec.steps.length,
           rationaleExpanded: false,
           messages: [
             ...state.messages,
@@ -362,7 +377,7 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
               id: 'assistant-filing-proposal',
               role: 'assistant',
               kind: 'filing-proposal',
-              content: FILING_COPY.proposalSummary,
+              content: spec.copy.proposalSummary,
             },
           ],
         };
@@ -526,14 +541,14 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
             kind: 'saving',
             content:
               state.flow === 'filing'
-                ? 'Applying the approved filing plan and keeping held-back files in staging.'
+                ? getFilingSpec(state.filingVariant).copy.savingMessage
                 : 'Saving the reviewed Q&A triage decisions and retaining restricted answers in review.',
           },
         ],
       };
 
     case 'SAVE_STEP_DONE': {
-      const saveCap = state.flow === 'filing' ? filingSaveSteps.length : saveSteps.length;
+      const saveCap = state.flow === 'filing' ? getFilingSpec(state.filingVariant).saveSteps.length : saveSteps.length;
       return {
         ...state,
         saveStepIndex: Math.min(state.saveStepIndex + 1, saveCap),
@@ -546,7 +561,7 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
         ...state,
         stage: 'saved',
         assistantMode: 'full',
-        saveStepIndex: state.flow === 'filing' ? filingSaveSteps.length : saveSteps.length,
+        saveStepIndex: state.flow === 'filing' ? getFilingSpec(state.filingVariant).saveSteps.length : saveSteps.length,
         dirty: false,
         structureApplied: true,
         editingNodeId: null,
@@ -557,7 +572,7 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
             id: 'assistant-success',
             role: 'assistant',
             kind: 'success',
-            content: state.flow === 'filing' ? FILING_COPY.savedBody : COPY.savedBody,
+            content: state.flow === 'filing' ? getFilingSpec(state.filingVariant).copy.savedBody : COPY.savedBody,
           },
         ],
       };

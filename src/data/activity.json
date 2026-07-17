@@ -1,16 +1,20 @@
 {
-  "generatedAt": "2026-07-16T18:27:21.554Z",
-  "totalCommits": 10,
+  "generatedAt": "2026-07-17T07:11:38.989Z",
+  "totalCommits": 11,
   "totalSkillEvents": 0,
   "skillsAvailable": 13,
   "byDesigner": {
     "Paza Bahia": {
-      "commits": 10,
-      "commitsWeek": 6,
-      "commitsTwoWeeks": 6,
-      "commitsMonth": 10,
-      "lastCommit": "2026-07-16T13:55:13+01:00",
+      "commits": 11,
+      "commitsWeek": 7,
+      "commitsTwoWeeks": 7,
+      "commitsMonth": 11,
+      "lastCommit": "2026-07-16T19:27:22+01:00",
       "recentSubjects": [
+        {
+          "subject": "Prototype v2: structure-first operator layout, viewer kill, skills merge",
+          "date": "2026-07-16T19:27:22+01:00"
+        },
         {
           "subject": "State of the room v2: plan gate + structured, cited brief",
           "date": "2026-07-16T13:55:13+01:00"
@@ -26,10 +30,6 @@
         {
           "subject": "Script the two seat-headline replies",
           "date": "2026-07-16T12:51:29+01:00"
-        },
-        {
-          "subject": "Apply pre-session telemetry calibration",
-          "date": "2026-07-16T12:18:40+01:00"
         }
       ],
       "skillInvocations": 0,
@@ -38,7 +38,7 @@
     }
   },
   "daily": {
-    "2026-07-16": 6,
+    "2026-07-16": 7,
     "2026-07-02": 4
   },
   "topSkillsOverall": []

@@ -5,12 +5,21 @@ import { alpha } from '@mui/material/styles';
 import type { RefObject } from 'react';
 import { HaloButton } from '~/theme/halo/components';
 import { amber, jade, moondust, tanzanite } from '~/theme/halo/theme';
-import { FILING_COPY } from '../state/filingScenario';
+import { getFilingSpec, type FilingChipTone } from '../state/filingVariants';
+import type { FilingVariantId } from '../state/types';
+
+const HEADER_CHIP_TONES: Record<FilingChipTone, { bgcolor: string; color: string }> = {
+  tanzanite: { bgcolor: tanzanite[50], color: tanzanite[800] },
+  jade: { bgcolor: jade[50], color: jade[800] },
+  amber: { bgcolor: amber[50], color: amber[800] },
+  moondust: { bgcolor: moondust[100], color: moondust[800] },
+};
 
 interface Props {
   headingRef: RefObject<HTMLHeadingElement | null>;
   addFolderDisabled: boolean;
   applied?: boolean;
+  variant?: FilingVariantId;
   onAddFolder: () => void;
   onDiscard: () => void;
   onUpdate: () => void;
@@ -20,10 +29,12 @@ export default function FolderReviewHeader({
   headingRef,
   addFolderDisabled,
   applied = false,
+  variant = 'uploads',
   onAddFolder,
   onDiscard,
   onUpdate,
 }: Props) {
+  const spec = getFilingSpec(variant);
   return (
     <Stack
       spacing={2}
@@ -70,7 +81,7 @@ export default function FolderReviewHeader({
               textOverflow: 'ellipsis',
             }}
           >
-            {applied ? 'Filing plan applied' : 'Filing plan'}
+            {applied ? spec.copy.planHeadingApplied : spec.copy.planHeading}
           </Typography>
         </Stack>
 
@@ -88,9 +99,9 @@ export default function FolderReviewHeader({
               sx={{ bgcolor: jade[50], color: jade[800], fontWeight: 600 }}
             />
           ) : null}
-          <Chip size="small" label="14 files filed" sx={{ bgcolor: tanzanite[50], color: tanzanite[800], fontWeight: 600 }} />
-          <Chip size="small" label="2 new folders" sx={{ bgcolor: jade[50], color: jade[800], fontWeight: 600 }} />
-          <Chip size="small" label="2 renames" sx={{ bgcolor: amber[50], color: amber[800], fontWeight: 600 }} />
+          {spec.chips.slice(0, 3).map((chip) => (
+            <Chip key={chip.label} size="small" label={chip.label} sx={{ ...HEADER_CHIP_TONES[chip.tone], fontWeight: 600 }} />
+          ))}
         </Stack>
       </Stack>
 
@@ -112,7 +123,7 @@ export default function FolderReviewHeader({
             Discard changes
           </HaloButton>
           <HaloButton size="small" variant="contained" onClick={onUpdate} sx={{ textTransform: 'none' }}>
-            {FILING_COPY.updateCta}
+            {spec.copy.updateCta}
           </HaloButton>
         </Stack>
         </Stack>

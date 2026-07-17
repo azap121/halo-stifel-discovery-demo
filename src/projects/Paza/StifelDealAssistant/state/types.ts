@@ -178,9 +178,14 @@ export interface ValidationPlanPhase {
 
 export type WorkspaceFlow = 'qa' | 'filing' | 'brief';
 
+// Which flavour of the filing machine is running (P0.1): new uploads, retro-sweep of
+// existing files, or the client-drop approval queue. Only meaningful when flow === 'filing'.
+export type FilingVariantId = 'uploads' | 'retro' | 'client-drop';
+
 export interface WorkspaceState {
   stage: WorkspaceStage;
   flow: WorkspaceFlow;
+  filingVariant: FilingVariantId;
   assistantMode: AssistantMode;
   messages: ChatMessage[];
   validationPlan: ValidationPlanPhase[];
@@ -208,6 +213,8 @@ export interface WorkspaceState {
 export type WorkspaceAction =
   | { type: 'SELECT_FOLDER_PROMPT' }
   | { type: 'SELECT_FILING_PROMPT' }
+  | { type: 'SELECT_RETRO_FILING_PROMPT' }
+  | { type: 'SELECT_CLIENT_DROP_PROMPT' }
   | { type: 'SELECT_BRIEF_PROMPT' }
   | { type: 'NEW_CHAT' }
   | { type: 'OPEN_ASSISTANT_FULL' }

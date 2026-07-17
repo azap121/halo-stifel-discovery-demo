@@ -13,7 +13,7 @@ import { findSellerFileById } from './rightCanvasFileData';
 import type { WorkspaceState } from '../state/types';
 import { COPY } from '../state/copy';
 import { briefPlanSteps, briefRunSteps } from '../state/briefScenario';
-import { FILING_COPY, filingSaveSteps, filingSteps } from '../state/filingScenario';
+import { getFilingSpec } from '../state/filingVariants';
 import { planFormationSteps, recommendationSteps, saveSteps } from '../state/timing';
 
 interface Props {
@@ -52,6 +52,7 @@ export default function ChatMessageList({
           return (
             <MessageShell key={message.id} role="assistant">
               <FilingProposalCard
+                variant={state.filingVariant}
                 onReview={onOpenFilingReview}
                 onShowRationale={onToggleRationale}
                 inReview={state.stage === 'split-review' || state.stage === 'confirm-update'}
@@ -108,7 +109,7 @@ export default function ChatMessageList({
                   {message.content}
                 </Typography>
                 <ThinkingTimeline
-                  steps={state.flow === 'filing' ? filingSteps : state.flow === 'brief' ? briefRunSteps : recommendationSteps}
+                  steps={state.flow === 'filing' ? getFilingSpec(state.filingVariant).steps : state.flow === 'brief' ? briefRunSteps : recommendationSteps}
                   completedCount={state.recommendationStepIndex}
                 />
               </Stack>
@@ -124,7 +125,7 @@ export default function ChatMessageList({
                   {message.content}
                 </Typography>
                 <ThinkingTimeline
-                  steps={state.flow === 'filing' ? filingSaveSteps : saveSteps}
+                  steps={state.flow === 'filing' ? getFilingSpec(state.filingVariant).saveSteps : saveSteps}
                   completedCount={state.saveStepIndex}
                 />
               </Stack>
@@ -138,7 +139,7 @@ export default function ChatMessageList({
               <Stack spacing={1.5}>
                 <Stack spacing={0.5}>
                   <Typography sx={{ fontWeight: 650, fontSize: 16 }}>
-                    {state.flow === 'filing' ? FILING_COPY.savedTitle : COPY.savedTitle}
+                    {state.flow === 'filing' ? getFilingSpec(state.filingVariant).copy.savedTitle : COPY.savedTitle}
                   </Typography>
                   <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                     {message.content}

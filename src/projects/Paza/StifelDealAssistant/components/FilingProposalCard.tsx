@@ -4,9 +4,18 @@ import { Box, Chip, Collapse, Stack, Typography } from '@mui/material';
 import { HaloButton } from '~/theme/halo/components';
 import { amber, jade, moondust, tanzanite } from '~/theme/halo/theme';
 import AiSparkleBadge from './AiSparkleBadge';
-import { FILING_COPY, FILING_HIGHLIGHTS, FILING_RATIONALE } from '../state/filingScenario';
+import { getFilingSpec, type FilingChipTone } from '../state/filingVariants';
+import type { FilingVariantId } from '../state/types';
+
+const CHIP_TONES: Record<FilingChipTone, { bgcolor: string; color: string }> = {
+  tanzanite: { bgcolor: tanzanite[50], color: tanzanite[800] },
+  jade: { bgcolor: jade[50], color: jade[800] },
+  amber: { bgcolor: amber[50], color: amber[800] },
+  moondust: { bgcolor: moondust[100], color: moondust[800] },
+};
 
 interface Props {
+  variant?: FilingVariantId;
   onReview: () => void;
   onShowRationale: () => void;
   inReview?: boolean;
@@ -15,12 +24,15 @@ interface Props {
 }
 
 export default function FilingProposalCard({
+  variant = 'uploads',
   onReview,
   onShowRationale,
   inReview = false,
   applied = false,
   rationaleExpanded = false,
 }: Props) {
+  const spec = getFilingSpec(variant);
+
   return (
     <Box
       sx={{
@@ -37,23 +49,27 @@ export default function FilingProposalCard({
           <AiSparkleBadge size={34} iconSize={24} />
           <Stack spacing={0.5}>
             <Typography sx={{ fontWeight: 650, fontSize: 16 }}>
-              {FILING_COPY.proposalTitle}
+              {spec.copy.proposalTitle}
             </Typography>
             <Typography sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.55 }}>
-              {FILING_COPY.proposalSummary}
+              {spec.copy.proposalSummary}
             </Typography>
           </Stack>
         </Stack>
 
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          <Chip size="small" label="14 files filed" sx={{ bgcolor: tanzanite[50], color: tanzanite[800], fontWeight: 600 }} />
-          <Chip size="small" label="2 new folders" sx={{ bgcolor: jade[50], color: jade[800], fontWeight: 600 }} />
-          <Chip size="small" label="2 renames" sx={{ bgcolor: amber[50], color: amber[800], fontWeight: 600 }} />
-          <Chip size="small" label="4 held for your call" sx={{ bgcolor: moondust[100], color: moondust[800], fontWeight: 600 }} />
+          {spec.chips.map((chip) => (
+            <Chip
+              key={chip.label}
+              size="small"
+              label={chip.label}
+              sx={{ ...CHIP_TONES[chip.tone], fontWeight: 600 }}
+            />
+          ))}
         </Stack>
 
         <Stack spacing={0.75}>
-          {FILING_HIGHLIGHTS.map((highlight) => (
+          {spec.highlights.map((highlight) => (
             <Stack key={highlight} direction="row" spacing={1} alignItems="flex-start">
               <Box sx={{ pt: 0.35 }}>
                 <FontAwesomeIcon
@@ -86,14 +102,14 @@ export default function FilingProposalCard({
             disabled={applied || inReview}
             sx={{ textTransform: 'none' }}
           >
-            {applied ? FILING_COPY.reviewAppliedCta : inReview ? FILING_COPY.reviewInProgressCta : FILING_COPY.reviewCta}
+            {applied ? spec.copy.reviewAppliedCta : inReview ? spec.copy.reviewInProgressCta : spec.copy.reviewCta}
           </HaloButton>
         </Stack>
 
         <Collapse in={rationaleExpanded} timeout={200} unmountOnExit>
           <Box sx={{ borderTop: '1px solid', borderColor: 'divider', pt: 1.5 }}>
             <Typography sx={{ fontSize: 13, lineHeight: 1.6, color: 'text.secondary' }}>
-              {FILING_RATIONALE}
+              {spec.rationale}
             </Typography>
           </Box>
         </Collapse>

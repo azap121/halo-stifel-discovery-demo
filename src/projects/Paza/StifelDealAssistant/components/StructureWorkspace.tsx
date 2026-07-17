@@ -9,12 +9,16 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   faArrowDownLeftAndArrowUpRightToCenter,
   faArrowUpRightAndArrowDownLeftFromCenter,
+  faBroom,
   faClipboardCheck,
+  faFileImport,
   faFolderTree,
   faInboxIn,
+  faListCheck,
   faPlus,
   faSidebarFlip,
 } from '@fortawesome/pro-light-svg-icons';
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Box, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { HaloButton } from '~/theme/halo/components';
@@ -302,60 +306,125 @@ function IndexRestingView({
   onOpenQa: (target: QaFocusTarget) => void;
   onDockModeChange: (mode: AgentDockMode) => void;
 }) {
-  const startFiling = () => {
+  const startFlow = (action: WorkspaceAction) => {
     onDockModeChange('docked');
-    dispatch({ type: 'SELECT_FILING_PROMPT' });
+    dispatch(action);
   };
 
-  const startGapReview = () => {
-    onDockModeChange('docked');
-    dispatch({ type: 'CHAT_PROMPT_SUBMITTED', prompt: GAP_FINDER_PROMPT });
-  };
+  const filed = state.structureApplied && state.filingVariant === 'uploads';
+  const clientDropApproved = state.structureApplied && state.filingVariant === 'client-drop';
+  const tidied = state.structureApplied && state.filingVariant === 'retro';
+
+  // The review queue (P0.1): every "agent proposes, banker approves" job lands here, on
+  // the structure — new uploads, the client's overnight drop, and the retro sweep of
+  // files already in the room. The gap check rides along as the airtight-before-the-
+  // senior-looks job.
+  const queueRows: Array<{
+    key: string;
+    icon: IconDefinition;
+    title: string;
+    detail: string;
+    cta: string | null;
+    onClick: () => void;
+  }> = [
+    {
+      key: 'uploads',
+      icon: faInboxIn,
+      title: filed
+        ? 'Uploads filed — 4 held files remain in staging with notes'
+        : '07 New uploads · 18 files waiting to be filed',
+      detail: 'Your batch from tonight, matched against the sandbox structure.',
+      cta: filed ? null : 'File with Datasite AI',
+      onClick: () => startFlow({ type: 'SELECT_FILING_PROMPT' }),
+    },
+    {
+      key: 'client-drop',
+      icon: faFileImport,
+      title: clientDropApproved
+        ? 'Client drop approved — 2 held files carry chase notes'
+        : 'Client drop · 6 files added overnight (client workspace)',
+      detail: 'The client acted in the sandbox; nothing is bidder-visible until you approve.',
+      cta: clientDropApproved ? null : 'Review client drop',
+      onClick: () => startFlow({ type: 'SELECT_CLIENT_DROP_PROMPT' }),
+    },
+    ...(seat === 'tom'
+      ? [
+          {
+            key: 'retro',
+            icon: faBroom,
+            title: tidied
+              ? 'Existing files tidied — renames and moves applied in the sandbox'
+              : 'Existing files · last sweep found 8 issues in what’s already filed',
+            detail: 'Misfiles, naming breaks, and version pairs — not just new uploads.',
+            cta: tidied ? null : 'Tidy the room',
+            onClick: () => startFlow({ type: 'SELECT_RETRO_FILING_PROMPT' }),
+          },
+          {
+            key: 'gaps',
+            icon: faListCheck,
+            title: 'Gap check before the senior pass',
+            detail: 'Compare the room against your request list and comparable deals.',
+            cta: 'Find the gaps',
+            onClick: () => startFlow({ type: 'CHAT_PROMPT_SUBMITTED', prompt: GAP_FINDER_PROMPT }),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <Stack sx={{ height: '100%', minHeight: 0 }}>
-      {/* Flow entry points live on the structure, not behind the chat (M2): the unfiled-uploads
-          affordance launches Tom's "stellar" filing flow; gap review is the airtight-before-
-          the-senior-looks job. */}
       <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1.5}
+        spacing={0}
         sx={{
           mx: 2.5,
           mb: 1.5,
-          px: 2,
-          py: 1.5,
           border: '1px solid',
           borderColor: 'divider',
           borderRadius: 2,
           bgcolor: 'background.default',
           flexShrink: 0,
+          overflow: 'hidden',
         }}
       >
-        <Box sx={{ color: 'text.secondary', flexShrink: 0 }}>
-          <FontAwesomeIcon icon={faInboxIn} style={{ fontSize: 16 }} />
-        </Box>
-        <Stack spacing={0.25} sx={{ minWidth: 0, flex: 1 }}>
-          <Typography sx={{ fontSize: 13.5, fontWeight: 600, color: 'text.primary' }}>
-            {state.structureApplied
-              ? 'Uploads filed — 4 held files remain in staging with notes'
-              : '07 New uploads · 18 files waiting to be filed'}
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2, pt: 1.25, pb: 0.75 }}>
+          <Typography sx={{ fontSize: 12.5, fontWeight: 650, color: 'text.primary' }}>
+            Your review queue
           </Typography>
-          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-            Bidders see nothing until you publish. Agent proposals land here as reviewable tree diffs.
+          <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>
+            Sandbox — bidders see nothing until you approve and publish
           </Typography>
         </Stack>
-        {!state.structureApplied ? (
-          <HaloButton size="small" variant="outlined" onClick={startFiling} sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}>
-            File with Datasite AI
-          </HaloButton>
-        ) : null}
-        {seat === 'tom' ? (
-          <HaloButton size="small" variant="text" onClick={startGapReview} sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}>
-            Find the gaps
-          </HaloButton>
-        ) : null}
+        {queueRows.map((row) => (
+          <Stack
+            key={row.key}
+            direction="row"
+            alignItems="center"
+            spacing={1.25}
+            sx={{
+              px: 2,
+              py: 1,
+              borderTop: '1px solid',
+              borderColor: 'divider',
+            }}
+          >
+            <Box sx={{ color: 'text.secondary', flexShrink: 0, width: 18 }}>
+              <FontAwesomeIcon icon={row.icon} style={{ fontSize: 14 }} />
+            </Box>
+            <Stack spacing={0} sx={{ minWidth: 0, flex: 1 }}>
+              <Typography sx={{ fontSize: 13, fontWeight: 600, color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {row.title}
+              </Typography>
+              <Typography sx={{ fontSize: 11.5, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {row.detail}
+              </Typography>
+            </Stack>
+            {row.cta ? (
+              <HaloButton size="small" variant="outlined" onClick={row.onClick} sx={{ textTransform: 'none', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                {row.cta}
+              </HaloButton>
+            ) : null}
+          </Stack>
+        ))}
       </Stack>
 
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
@@ -547,6 +616,14 @@ function DockEmptyState({ seat, dispatch }: { seat: SeatId; dispatch: (action: W
     }
     if (prompt.action === 'select-filing') {
       dispatch({ type: 'SELECT_FILING_PROMPT' });
+      return;
+    }
+    if (prompt.action === 'select-retro') {
+      dispatch({ type: 'SELECT_RETRO_FILING_PROMPT' });
+      return;
+    }
+    if (prompt.action === 'select-client-drop') {
+      dispatch({ type: 'SELECT_CLIENT_DROP_PROMPT' });
       return;
     }
     if (prompt.action === 'select-brief') {

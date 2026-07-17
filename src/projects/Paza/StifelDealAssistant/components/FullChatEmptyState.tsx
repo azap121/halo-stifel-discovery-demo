@@ -48,6 +48,8 @@ interface Props {
   onContextChange: (context: { fileIds: string[]; folderIds: string[] }) => void;
   onSelectFolderPrompt: () => void;
   onSelectFilingPrompt: () => void;
+  onSelectRetroPrompt: () => void;
+  onSelectClientDropPrompt: () => void;
   onSelectBriefPrompt: () => void;
   seat: SeatId;
 }
@@ -64,6 +66,8 @@ export default function FullChatEmptyState({
   onContextChange,
   onSelectFolderPrompt,
   onSelectFilingPrompt,
+  onSelectRetroPrompt,
+  onSelectClientDropPrompt,
   onSelectBriefPrompt,
   seat,
 }: Props) {
@@ -76,6 +80,14 @@ export default function FullChatEmptyState({
     }
     if (prompt.action === 'select-filing') {
       onSelectFilingPrompt();
+      return;
+    }
+    if (prompt.action === 'select-retro') {
+      onSelectRetroPrompt();
+      return;
+    }
+    if (prompt.action === 'select-client-drop') {
+      onSelectClientDropPrompt();
       return;
     }
     if (prompt.action === 'select-brief') {
@@ -126,50 +138,19 @@ export default function FullChatEmptyState({
           />
         </Box>
         <Stack direction="row" spacing={1} justifyContent="center" flexWrap="wrap" useFlexGap>
-          <Box sx={fadeUpEntranceSx(340, 340)}>
-            <HaloButton
-              size="small"
-              variant="outlined"
-              startIcon={<FontAwesomeIcon icon={copy.prompts[0].icon} />}
-              onClick={() => handlePromptClick(copy.prompts[0])}
-              sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
-            >
-              {copy.prompts[0].label}
-            </HaloButton>
-          </Box>
-          <Box sx={fadeUpEntranceSx(430, 340)}>
-            <HaloButton
-              size="small"
-              variant="outlined"
-              startIcon={<FontAwesomeIcon icon={copy.prompts[1].icon} />}
-              onClick={() => handlePromptClick(copy.prompts[1])}
-              sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
-            >
-              {copy.prompts[1].label}
-            </HaloButton>
-          </Box>
-          <Box sx={fadeUpEntranceSx(520, 340)}>
-            <HaloButton
-              size="small"
-              variant="outlined"
-              startIcon={<FontAwesomeIcon icon={copy.prompts[2].icon} />}
-              onClick={() => handlePromptClick(copy.prompts[2])}
-              sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
-            >
-              {copy.prompts[2].label}
-            </HaloButton>
-          </Box>
-          <Box sx={fadeUpEntranceSx(610, 340)}>
-            <HaloButton
-              size="small"
-              variant="outlined"
-              startIcon={<FontAwesomeIcon icon={copy.prompts[3].icon} />}
-              onClick={() => handlePromptClick(copy.prompts[3])}
-              sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
-            >
-              {copy.prompts[3].label}
-            </HaloButton>
-          </Box>
+          {copy.prompts.map((prompt, index) => (
+            <Box key={prompt.label} sx={fadeUpEntranceSx(340 + index * 90, 340)}>
+              <HaloButton
+                size="small"
+                variant="outlined"
+                startIcon={<FontAwesomeIcon icon={prompt.icon} />}
+                onClick={() => handlePromptClick(prompt)}
+                sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
+              >
+                {prompt.label}
+              </HaloButton>
+            </Box>
+          ))}
         </Stack>
         <Typography
           variant="caption"
@@ -186,7 +167,7 @@ export type EmptyStatePrompt = {
   label: string;
   prompt: string;
   icon: IconDefinition;
-  action?: 'select-folder' | 'select-filing' | 'select-brief';
+  action?: 'select-folder' | 'select-filing' | 'select-retro' | 'select-client-drop' | 'select-brief';
 };
 
 export function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
@@ -243,6 +224,13 @@ export function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
               action: 'select-filing',
             },
             {
+              // P0.1: filing must cover EXISTING files, not just uploads — their repeated ask.
+              label: 'Tidy existing files',
+              prompt: 'Sweep the files already in the sandbox for misfiles, naming breaks, and duplicates.',
+              icon: faTableCells,
+              action: 'select-retro',
+            },
+            {
               // Gap-finder replaces the refuted MD-readout brief for the operator seat:
               // seniors inspect the room; the job is airtight-before-they-look.
               label: 'Find the gaps',
@@ -250,10 +238,11 @@ export function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
               icon: faCommentsQuestion,
             },
             {
-              // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.
-              label: 'Stage the client drop',
-              prompt: 'The client dropped a messy folder this evening. Propose a staging plan mapped to the sandbox structure — nothing goes live until I approve.',
-              icon: faTableCells,
+              // P0.1: the "winner" shape — client acts in the sandbox, the banker approves.
+              label: 'Review the client drop',
+              prompt: 'The client dropped files into the sandbox overnight — propose where it all goes.',
+              icon: faBookOpenLines,
+              action: 'select-client-drop',
             },
           ]
         : [
@@ -270,10 +259,11 @@ export function getEmptyStateCopy(mode: FullChatEmptyStateMode, seat: SeatId): {
               action: 'select-brief',
             },
             {
-              // Outside-in secondary: the messy client drop becomes an approval-gated staging plan.
-              label: 'Stage the client drop',
-              prompt: 'The client dropped a messy folder this evening. Propose a staging plan mapped to the sandbox structure — nothing goes live until I approve.',
+              // P0.1: the client-drop approval queue, reachable from the analyst seat too.
+              label: 'Review the client drop',
+              prompt: 'The client dropped files into the sandbox overnight — propose where it all goes.',
               icon: faTableCells,
+              action: 'select-client-drop',
             },
             {
               label: 'Private notes',
