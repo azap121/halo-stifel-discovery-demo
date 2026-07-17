@@ -131,7 +131,7 @@ export default function StructureWorkspace({
   const showFilingAnnouncement = activeTab === 'filing-review' && !state.structureApplied;
 
   return (
-    <Box sx={{ height: '100%', minHeight: 0, display: 'flex', overflow: 'hidden', bgcolor: 'background.paper' }}>
+    <Box sx={{ height: '100%', minHeight: 0, display: 'flex', overflow: 'hidden', bgcolor: 'background.paper', position: 'relative' }}>
       {!agentExpanded ? (
         <Box sx={{ flex: 1, minWidth: 0, height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <Stack
@@ -479,28 +479,31 @@ function AgentDock({
   onOpenCitation: (fileId: string) => void;
   composerPlaceholder?: string;
 }) {
+  // Collapsed: no side strip — the agent waits as a floating button bottom-right and
+  // expands back to the docked rail on click.
   if (dockMode === 'collapsed') {
     return (
-      <Box
-        sx={{
-          flex: '0 0 48px',
-          width: 48,
-          height: '100%',
-          pt: 3.5,
-          boxSizing: 'border-box',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'flex-start',
-          borderLeft: '1px solid',
-          borderColor: 'divider',
-        }}
-      >
-        <Tooltip title="Open Datasite AI">
-          <IconButton size="small" aria-label="Open Datasite AI" onClick={() => onDockModeChange('docked')} sx={{ width: 32, height: 32 }}>
-            <AiSparkleBadge size={22} iconSize={14} />
-          </IconButton>
-        </Tooltip>
-      </Box>
+      <Tooltip title="Open Datasite AI">
+        <IconButton
+          aria-label="Open Datasite AI"
+          onClick={() => onDockModeChange('docked')}
+          sx={{
+            position: 'absolute',
+            right: 24,
+            bottom: 24,
+            zIndex: 6,
+            width: 52,
+            height: 52,
+            bgcolor: 'background.paper',
+            border: '1px solid',
+            borderColor: 'divider',
+            boxShadow: '0 6px 20px rgba(0, 0, 0, 0.16)',
+            '&:hover': { bgcolor: 'action.hover' },
+          }}
+        >
+          <AiSparkleBadge size={30} iconSize={20} />
+        </IconButton>
+      </Tooltip>
     );
   }
 

@@ -17,9 +17,9 @@ import {
 } from '@fortawesome/pro-light-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Box, GlobalStyles, IconButton, InputBase, Stack, Tooltip, Typography } from '@mui/material';
-import { DatasitePrototypeShell, type NavItem } from '~/shared';
+import { DatasitePrototypeShell, DatasiteSearchField, type NavItem } from '~/shared';
 import AiSparkleBadge from './AiSparkleBadge';
-import AssistantPanel, { type RecentChat } from './AssistantPanel';
+import AssistantPanel, { SearchSpotlightDialog, type RecentChat } from './AssistantPanel';
 import type { AssistantRailMode } from './AssistantRail';
 import LegalReviewWorkspace from './LegalReviewWorkspace';
 import RightContextCanvas, { getComposerPlaceholderForRightTab, type RightCanvasMotion, type RightCanvasTab } from './RightContextCanvas';
@@ -99,7 +99,9 @@ const REVIEWER_DOCUMENT_SECTIONS: DocumentSourceSection[] = [
 ];
 
 export default function FolderRecommendationsChatAssistant() {
-  const [activeSeat, setActiveSeat] = useState<SeatId>(DEFAULT_SEAT);
+  // Seat pills were removed from the top bar (2026-07-17 chrome pass) — the prototype
+  // runs as Tom's operator seat; the layout toggle still demos chat-first for reviewers.
+  const [activeSeat] = useState<SeatId>(DEFAULT_SEAT);
   // v2: each seat carries a default layout (operator → structure-primary, reviewer → chat-
   // primary); the top-bar toggle flips it live in-session (S3/C in the paradigm plan).
   const [workspaceLayout, setWorkspaceLayout] = useState<WorkspaceLayout>(PERSONAS[DEFAULT_SEAT].defaultLayout);
@@ -116,6 +118,8 @@ export default function FolderRecommendationsChatAssistant() {
   const [rightCanvasMotion, setRightCanvasMotion] = useState<RightCanvasMotion>('idle');
   const [qaNotesByRowId, setQaNotesByRowId] = useState<Record<string, string>>({});
   const [selectedQaItemId, setSelectedQaItemId] = useState<string | null>(null);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [spotlightValue, setSpotlightValue] = useState('');
   const transitionTimersRef = useRef<number[]>([]);
 
   const activeSession = useMemo(
@@ -246,23 +250,12 @@ export default function FolderRecommendationsChatAssistant() {
     setActiveCoreTab('ai');
   }, [clearReviewTransitionTimers]);
 
-  const handleSeatChange = useCallback((seat: SeatId) => {
-    if (seat === activeSeat) return;
-    // Seats never share a mid-flight conversation: switching resets the workspace.
-    clearReviewTransitionTimers();
-    setActiveSeat(seat);
-    setWorkspaceLayout(PERSONAS[seat].defaultLayout);
-    setAgentDockMode('docked');
-    setSessions(createInitialSessions());
-    setDraftSession(createDraftSession());
-    setActiveSessionId(DRAFT_SESSION_ID);
-    setActiveCoreTab('ai');
-    setAssistantRailMode('chat');
-    setRightCanvasMotion('idle');
-    setQaNotesByRowId({});
-    setSelectedQaItemId(null);
-    setDocumentPreview(createEmptyDocumentPreview());
-  }, [activeSeat, clearReviewTransitionTimers]);
+  // Spotlight ("ask anything") lives at the top level so the top-centre bar, and the
+  // assistant rail's Search row, open the same centred dialog.
+  const openSpotlight = useCallback(() => {
+    setSpotlightValue('');
+    setSpotlightOpen(true);
+  }, []);
 
   const openSelectedFolderOverview = useCallback(() => {
     if (!selectedDocumentFolder || selectedDocumentFolderFiles.length === 0) {
@@ -341,6 +334,13 @@ export default function FolderRecommendationsChatAssistant() {
       ];
     });
   }, [activeSessionId, draftSession, startNewChat]);
+
+  const submitSpotlightPrompt = useCallback((prompt: string) => {
+    setSpotlightOpen(false);
+    setAgentDockMode('docked');
+    setActiveCoreTab('ai');
+    dispatch({ type: 'CHAT_PROMPT_SUBMITTED', prompt });
+  }, [dispatch]);
 
   useEffect(() => clearReviewTransitionTimers, [clearReviewTransitionTimers]);
 
@@ -686,36 +686,19 @@ export default function FolderRecommendationsChatAssistant() {
       projectName="Project Aldgate"
       navItems={navItems}
       defaultExpanded
-      search={false}
+      search={
+        <DatasiteSearchField
+          query=""
+          projectName="Project Aldgate"
+          onClick={openSpotlight}
+          onClear={openSpotlight}
+        />
+      }
       hideSidecar
       appMenuVariant="halo"
       appSwitcherPlacement="topbar"
       topBarActions={
         <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', mr: 1 }}>
-          {(Object.values(PERSONAS)).map((persona) => (
-            <Tooltip key={persona.id} title={persona.role}>
-              <Box
-                component="button"
-                onClick={() => handleSeatChange(persona.id)}
-                sx={{
-                  border: '1px solid',
-                  borderColor: activeSeat === persona.id ? 'text.primary' : 'divider',
-                  bgcolor: activeSeat === persona.id ? 'text.primary' : 'transparent',
-                  color: activeSeat === persona.id ? 'background.paper' : 'text.secondary',
-                  borderRadius: '999px',
-                  px: 1.25,
-                  py: 0.4,
-                  fontSize: 12,
-                  fontWeight: 650,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {persona.firstName}
-              </Box>
-            </Tooltip>
-          ))}
-          <Box sx={{ width: 8 }} />
           {([
             { layout: 'structure' as const, icon: faFolderTree, label: 'Room-first — the index stays on stage, agent docked right' },
             { layout: 'chat' as const, icon: faComments, label: 'Chat-first — conversation on stage, context canvas right' },
@@ -830,10 +813,7 @@ export default function FolderRecommendationsChatAssistant() {
               onOpenFilingReview={handleOpenFilingReview}
               onOpenCitation={handleOpenCitation}
               seat={activeSeat}
-              onOpenDocumentFile={handleOpenDocumentFileFromSpotlight}
-              onJumpToDocuments={handleJumpToDocuments}
-              onJumpToQa={handleJumpToQa}
-              onJumpToNotes={handleJumpToNotes}
+              onOpenSearch={openSpotlight}
               onOpenSkillsPage={openSkillsPage}
               onShowRightCanvas={handleShowRightCanvas}
               onHideRightCanvas={handleHideRightCanvas}
@@ -876,6 +856,38 @@ export default function FolderRecommendationsChatAssistant() {
           ) : null}
           {activeCoreTab === 'notes' ? <NotesTab /> : null}
         </Box>
+        <SearchSpotlightDialog
+          open={spotlightOpen}
+          value={spotlightValue}
+          recentChats={recentChats}
+          onChange={setSpotlightValue}
+          onClose={() => setSpotlightOpen(false)}
+          onSubmit={submitSpotlightPrompt}
+          onNewChat={() => {
+            setSpotlightOpen(false);
+            startNewChat();
+          }}
+          onSelectSession={(sessionId) => {
+            setSpotlightOpen(false);
+            selectSession(sessionId);
+          }}
+          onOpenDocumentFile={(fileId) => {
+            setSpotlightOpen(false);
+            handleOpenDocumentFileFromSpotlight(fileId);
+          }}
+          onJumpToDocuments={() => {
+            setSpotlightOpen(false);
+            handleJumpToDocuments();
+          }}
+          onJumpToQa={() => {
+            setSpotlightOpen(false);
+            handleJumpToQa();
+          }}
+          onJumpToNotes={() => {
+            setSpotlightOpen(false);
+            handleJumpToNotes();
+          }}
+        />
         <UpdateFolderIndexDialog
           open={state.stage === 'confirm-update'}
           flow={state.flow}
@@ -911,10 +923,7 @@ function AiWorkspace({
   onOpenFilingReview,
   onOpenCitation,
   seat,
-  onOpenDocumentFile,
-  onJumpToDocuments,
-  onJumpToQa,
-  onJumpToNotes,
+  onOpenSearch,
   onOpenSkillsPage,
   onShowRightCanvas,
   onHideRightCanvas,
@@ -949,10 +958,7 @@ function AiWorkspace({
   onOpenFilingReview: () => void;
   onOpenCitation: (fileId: string) => void;
   seat: SeatId;
-  onOpenDocumentFile: (fileId: string) => void;
-  onJumpToDocuments: () => void;
-  onJumpToQa: () => void;
-  onJumpToNotes: () => void;
+  onOpenSearch: () => void;
   onOpenSkillsPage: () => void;
   onShowRightCanvas: () => void;
   onHideRightCanvas: () => void;
@@ -1004,10 +1010,7 @@ function AiWorkspace({
           onOpenCitation={onOpenCitation}
           seat={seat}
           onOpenSkills={onOpenSkillsPage}
-          onOpenDocumentFile={onOpenDocumentFile}
-          onJumpToDocuments={onJumpToDocuments}
-          onJumpToQa={onJumpToQa}
-          onJumpToNotes={onJumpToNotes}
+          onOpenSearch={onOpenSearch}
           composerPlaceholder={composerPlaceholder}
           railOnly={rightCanvasExpanded}
         />

@@ -15,9 +15,9 @@ The 2026-07-16 session (Tom Koula + Freddy — NOT Jaime Bergaz as prepped; Fred
 - **M2 — flow entries re-anchored from the structure.** An unfiled-uploads banner on the index launches the filing flow ("File with Datasite AI"); a "Find the gaps" affordance runs the gap-finder (scripted reply — the pivot from the refuted MD-readout brief: airtight-before-the-senior-looks). Q&A bridge stays chat-anchored. Tom's featured cards swap "State of the room" for "Find the gaps"; the brief flow remains featured on the Analyst seat.
 - **M3 — transition grammar.** Structural payloads land on the tree in place (filing plan opens as a main-pane tab with an announcement bar; Index pill returns); after apply, the resting index shows the applied structure. Expanding the agent to full screen docks back automatically when a structural tab opens.
 
-## Seat model
+## Seat model & chrome (2026-07-17 pass)
 
-Top-bar toggle switches the signed-in persona (Tom ↔ Deal Analyst) and resets the workspace so seats never share a mid-flight conversation. Seat switching also resets the layout to the seat's default. All assistant copy is seat-neutral ("you", "the deal team"). See `state/persona.ts`.
+The seat pills were removed from the top bar — the prototype runs as Tom's operator seat; the layout toggle (room-first ↔ chat-first) remains and still demos the reviewer composition. The seat model survives in `state/persona.ts` (the Deal Analyst seat and its featured cards are currently unreachable from the UI — restore the pills if a reviewer-seat demo is needed). Top bar now carries the Halo "Ask or search for anything" field (shared `DatasiteSearchField`), which opens the prototype's own centred spotlight (`SearchSpotlightDialog`, lifted to the top level) — not the shell's built-in spotlight, which carries competitor branding. Collapsing the agent dock leaves a floating sparkle button bottom-right that re-expands it.
 
 ## Design question (carried from the prep pack)
 

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { faArrowRight, faFileLines, faMagnifyingGlass, faMessagesQuestion, faPenLine, faSparkles } from '@fortawesome/pro-light-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -28,10 +28,7 @@ interface Props {
   onOpenCitation: (fileId: string) => void;
   seat: SeatId;
   onOpenSkills: () => void;
-  onOpenDocumentFile: (fileId: string) => void;
-  onJumpToDocuments: () => void;
-  onJumpToQa: () => void;
-  onJumpToNotes: () => void;
+  onOpenSearch: () => void;
   composerPlaceholder?: string;
   railOnly?: boolean;
 }
@@ -52,27 +49,12 @@ export default function AssistantPanel({
   onOpenCitation,
   seat,
   onOpenSkills,
-  onOpenDocumentFile,
-  onJumpToDocuments,
-  onJumpToQa,
-  onJumpToNotes,
+  onOpenSearch,
   composerPlaceholder,
   railOnly = false,
 }: Props) {
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchValue, setSearchValue] = useState('');
   const showFullEmpty = state.stage === 'chat-empty';
   const composerLoading = state.stage === 'chat-processing-recommendation' || state.stage === 'save-processing';
-
-  const openSearchSpotlight = () => {
-    setSearchValue('');
-    setSearchOpen(true);
-  };
-
-  const submitSearchPrompt = (prompt: string) => {
-    setSearchOpen(false);
-    dispatch({ type: 'CHAT_PROMPT_SUBMITTED', prompt });
-  };
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', overflow: 'hidden', bgcolor: 'background.paper' }}>
@@ -81,41 +63,9 @@ export default function AssistantPanel({
         activeMode={activeMode}
         recentChats={recentChats}
         onNewChat={onNewChat}
-        onOpenSearch={openSearchSpotlight}
+        onOpenSearch={onOpenSearch}
         onOpenSkills={onOpenSkills}
         onSelectSession={onSelectSession}
-      />
-      <SearchSpotlightDialog
-        open={searchOpen}
-        value={searchValue}
-        recentChats={recentChats}
-        onChange={setSearchValue}
-        onClose={() => setSearchOpen(false)}
-        onSubmit={submitSearchPrompt}
-        onNewChat={() => {
-          setSearchOpen(false);
-          onNewChat();
-        }}
-        onSelectSession={(sessionId) => {
-          setSearchOpen(false);
-          onSelectSession(sessionId);
-        }}
-        onOpenDocumentFile={(fileId) => {
-          setSearchOpen(false);
-          onOpenDocumentFile(fileId);
-        }}
-        onJumpToDocuments={() => {
-          setSearchOpen(false);
-          onJumpToDocuments();
-        }}
-        onJumpToQa={() => {
-          setSearchOpen(false);
-          onJumpToQa();
-        }}
-        onJumpToNotes={() => {
-          setSearchOpen(false);
-          onJumpToNotes();
-        }}
       />
       {railOnly ? null : (
         <Box sx={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -186,7 +136,9 @@ export default function AssistantPanel({
   );
 }
 
-function SearchSpotlightDialog({
+// Rendered at the top level (FolderRecommendationsChatAssistant) so both the rail's
+// Search row and the top-centre ask-anything bar open the same centred dialog.
+export function SearchSpotlightDialog({
   open,
   value,
   recentChats,

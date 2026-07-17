@@ -696,7 +696,7 @@ interface DatasiteSearchFieldProps {
   onClear?: () => void;
 }
 
-function DatasiteSearchField({ query = '', projectName: _projectName, onClick, onClear }: DatasiteSearchFieldProps) {
+export function DatasiteSearchField({ query = '', projectName: _projectName, onClick, onClear }: DatasiteSearchFieldProps) {
   const [hovered, setHovered] = useState(false);
   const hasQuery    = query.length > 0;
   const borderColor = hovered && !hasQuery ? 'primary.dark' : 'divider';
