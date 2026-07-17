@@ -3,9 +3,9 @@
 // operator work; the Analyst seat works ahead of the room (email, Excel, buyer lists).
 // The switcher toggles WHERE the work lives relative to the room, not seniority.
 //
-// Attendee correction (session 2026-07-16): the second attendee was Freddy (ex-research/PE,
+// Attendee correction (session 2026-07-16): the second attendee was Freddie Hindley (ex-research/PE,
 // new to M&A; role unconfirmed) — NOT Jaime Bergaz as prepped. The second seat is therefore
-// a neutral analyst seat until Freddy's role is confirmed.
+// a neutral analyst seat until Freddie's exact role is confirmed (name confirmed 2026-07-17).
 //
 // v2 paradigm (session 2026-07-16): operator seats live in folder structure — chat-first read
 // as a "black box". Each seat now carries a default workspace layout; the toggle in the top
