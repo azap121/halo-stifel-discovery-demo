@@ -1,47 +1,28 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// Stifel Deal Assistant — sidecar composition (2026-07-17 pass).
+// There is no "Datasite AI" destination: the room (Documents) is the main stage and the
+// agent is a persistent right sidecar on EVERY tab — review queue + chat follow the user
+// while they stay in their focus area. Collapsed, the sidecar waits as a floating sparkle
+// button bottom-right. Structural payloads (filing plans, triage tables, previews) always
+// open on the Documents tab as approval-gated pills.
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  faArrowDownLeftAndArrowUpRightToCenter,
-  faArrowUpRightAndArrowDownLeftFromCenter,
-  faChevronDown,
-  faChevronRight,
   faComments,
   faCommentsQuestion,
   faFileLines,
-  faFolder,
   faFolderTree,
-  faMagnifyingGlass,
   faPenLine,
   faScaleBalanced,
-  faSidebarFlip,
-  faXmark,
 } from '@fortawesome/pro-light-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Box, GlobalStyles, IconButton, InputBase, Stack, Tooltip, Typography } from '@mui/material';
+import { Box, GlobalStyles, Stack, Tooltip, Typography } from '@mui/material';
 import { DatasitePrototypeShell, DatasiteSearchField, type NavItem } from '~/shared';
-import AiSparkleBadge from './AiSparkleBadge';
-import AssistantPanel, { SearchSpotlightDialog, type RecentChat } from './AssistantPanel';
-import type { AssistantRailMode } from './AssistantRail';
+import { SearchSpotlightDialog, type RecentChat } from './AssistantPanel';
 import LegalReviewWorkspace from './LegalReviewWorkspace';
-import RightContextCanvas, { getComposerPlaceholderForRightTab, type RightCanvasMotion, type RightCanvasTab } from './RightContextCanvas';
-import RightContextCanvasFileDetailView from './RightContextCanvasFileDetailView';
-import RightContextCanvasFilesView from './RightContextCanvasFilesView';
-import RightContextCanvasQaView, { type QaFocusTarget } from './RightContextCanvasQaView';
-import SandboxFolderStructureView from './SandboxFolderStructureView';
-import StructureWorkspace, { type AgentDockMode } from './StructureWorkspace';
+import { type RightCanvasTab } from './RightContextCanvas';
+import RightContextCanvasQaView from './RightContextCanvasQaView';
+import { AgentDock, RoomWorkspacePane, type AgentDockMode } from './StructureWorkspace';
 import UpdateFolderIndexDialog from './UpdateFolderIndexDialog';
-import {
-  SELLER_INDEX_SOURCE,
-  findSellerFileById,
-  registerRuntimeSellerFiles,
-  findSellerContainingFolderId,
-  findSellerFolderById,
-  getFilesForFolderId,
-  type SellerIndexFile,
-  type SellerIndexFolder,
-  type SellerIndexFolderNode,
-  type SellerIndexNode,
-  type SellerIndexSource,
-} from './rightCanvasFileData';
+import { registerRuntimeSellerFiles } from './rightCanvasFileData';
 import { COPY } from '../state/copy';
 import {
   FINAL_STEP_PAUSE_MS,
@@ -55,171 +36,52 @@ import {
 import { BRIEF_SOURCE_FILES, briefPlanSteps, briefRunSteps } from '../state/briefScenario';
 import { getFilingSpec } from '../state/filingVariants';
 import { initialState, reducer } from '../state/reducer';
-import { DEFAULT_SEAT, PERSONAS, type SeatId, type WorkspaceLayout } from '../state/persona';
+import { DEFAULT_SEAT, PERSONAS, type SeatId } from '../state/persona';
 import type { WorkspaceAction, WorkspaceState } from '../state/types';
 
-type CoreTab = 'ai' | 'documents' | 'qa' | 'review' | 'notes';
-type RightCanvasDisplayMode = 'default' | 'expanded';
-type DocumentSourceSection = {
-  id: 'index';
-  label: string;
-  source: SellerIndexSource;
-};
-type DocumentPreviewState = {
-  fileIds: string[];
-  activeFileId: string | null;
-  open: boolean;
-  displayMode: RightCanvasDisplayMode;
-};
+type CoreTab = 'documents' | 'qa' | 'review' | 'notes';
 
 interface AiSession {
   id: string;
   title: string;
   relativeTime: string;
   state: WorkspaceState;
-  rightCanvasOpen: boolean;
   openRightCanvasTabs: RightCanvasTab[];
   activeRightCanvasTab: RightCanvasTab | null;
-  rightCanvasDisplayMode: RightCanvasDisplayMode;
 }
 
-// Citation sources must resolve before the right canvas ever mounts (its own effect
+// Citation sources must resolve before the room pane ever mounts (its own effect
 // re-registers a fuller set on mount).
 registerRuntimeSellerFiles([...BRIEF_SOURCE_FILES]);
 
 const DRAFT_SESSION_ID = 'draft-new-chat';
-const EMPTY_RIGHT_CANVAS_BASIS = 'clamp(420px, 44vw, 720px)';
-const REVIEW_RIGHT_CANVAS_BASIS = 'clamp(560px, 48vw, 680px)';
-const ASSISTANT_RAIL_BASIS = '236px';
-const DOCUMENT_PREVIEW_RAIL_BASIS = 'clamp(520px, 44vw, 680px)';
-const RIGHT_CANVAS_TOGGLE_MS = 280;
-const REVIEW_ENTER_MS = 420;
-const REVIEWER_DOCUMENT_SECTIONS: DocumentSourceSection[] = [
-  { id: 'index', label: 'Index', source: SELLER_INDEX_SOURCE },
-];
 
 export default function FolderRecommendationsChatAssistant() {
-  // Seat pills were removed from the top bar (2026-07-17 chrome pass) — the prototype
-  // runs as Tom's operator seat; the layout toggle still demos chat-first for reviewers.
+  // Seat pills were removed from the top bar — the prototype runs as Tom's operator seat.
   const [activeSeat] = useState<SeatId>(DEFAULT_SEAT);
-  // v2: each seat carries a default layout (operator → structure-primary, reviewer → chat-
-  // primary); the top-bar toggle flips it live in-session (S3/C in the paradigm plan).
-  const [workspaceLayout, setWorkspaceLayout] = useState<WorkspaceLayout>(PERSONAS[DEFAULT_SEAT].defaultLayout);
+  const [activeCoreTab, setActiveCoreTab] = useState<CoreTab>('documents');
   const [agentDockMode, setAgentDockMode] = useState<AgentDockMode>('docked');
-  const [activeCoreTab, setActiveCoreTab] = useState<CoreTab>('ai');
-  const [assistantRailMode, setAssistantRailMode] = useState<AssistantRailMode>('chat');
   const [sessions, setSessions] = useState<AiSession[]>(() => createInitialSessions());
   const [draftSession, setDraftSession] = useState<AiSession>(() => createDraftSession());
   const [activeSessionId, setActiveSessionId] = useState(DRAFT_SESSION_ID);
-  const [selectedDocumentFolderId, setSelectedDocumentFolderId] = useState<string | null>(null);
-  const [documentRevealKey, setDocumentRevealKey] = useState(0);
-  const [documentPreview, setDocumentPreview] = useState<DocumentPreviewState>(() => createEmptyDocumentPreview());
-  const [documentQaFocusTarget, setDocumentQaFocusTarget] = useState<QaFocusTarget | null>(null);
-  const [rightCanvasMotion, setRightCanvasMotion] = useState<RightCanvasMotion>('idle');
   const [qaNotesByRowId, setQaNotesByRowId] = useState<Record<string, string>>({});
   const [selectedQaItemId, setSelectedQaItemId] = useState<string | null>(null);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [spotlightValue, setSpotlightValue] = useState('');
-  const transitionTimersRef = useRef<number[]>([]);
 
   const activeSession = useMemo(
     () => sessions.find((session) => session.id === activeSessionId) ?? draftSession,
     [activeSessionId, draftSession, sessions]
   );
   const state = activeSession.state;
-  const rightCanvasOpen = activeSession.rightCanvasOpen;
   const openRightCanvasTabs = activeSession.openRightCanvasTabs;
   const activeRightCanvasTab = activeSession.activeRightCanvasTab;
-  const rightCanvasExpanded = rightCanvasOpen && activeSession.rightCanvasDisplayMode === 'expanded';
-  const reviewOpen = openRightCanvasTabs.includes('enhanced-index') || openRightCanvasTabs.includes('filing-review');
-  const rightCanvasBasis = activeRightCanvasTab
-    ? REVIEW_RIGHT_CANVAS_BASIS
-    : EMPTY_RIGHT_CANVAS_BASIS;
-  const selectedDocumentFolder = useMemo(
-    () => selectedDocumentFolderId ? findSellerFolderById(selectedDocumentFolderId) : null,
-    [selectedDocumentFolderId]
-  );
-  const selectedDocumentFolderFiles = useMemo(
-    () => selectedDocumentFolderId ? getFilesForFolderId(selectedDocumentFolderId) : [],
-    [selectedDocumentFolderId]
-  );
 
   const handleQaNoteChange = useCallback((rowId: string, value: string) => {
     setQaNotesByRowId((current) => ({
       ...current,
       [rowId]: value,
     }));
-  }, []);
-
-  const openDocumentPreview = useCallback((fileId: string) => {
-    setDocumentPreview((current) => ({
-      ...current,
-      fileIds: current.fileIds.includes(fileId) ? current.fileIds : [...current.fileIds, fileId],
-      activeFileId: fileId,
-      open: true,
-      // One click → full-screen readable preview; restore shrinks to the side rail.
-      displayMode: 'expanded',
-    }));
-  }, []);
-
-  const selectDocumentPreview = useCallback((fileId: string) => {
-    setDocumentPreview((current) => ({
-      ...current,
-      activeFileId: fileId,
-      open: true,
-    }));
-  }, []);
-
-  const closeDocumentPreview = useCallback((fileId: string) => {
-    setDocumentPreview((current) => {
-      const closedIndex = current.fileIds.indexOf(fileId);
-      const nextFileIds = current.fileIds.filter((id) => id !== fileId);
-      const nextActiveFileId = current.activeFileId !== fileId
-        ? current.activeFileId && nextFileIds.includes(current.activeFileId)
-          ? current.activeFileId
-          : nextFileIds[0] ?? null
-        : nextFileIds[Math.min(closedIndex, nextFileIds.length - 1)] ?? null;
-
-      return {
-        fileIds: nextFileIds,
-        activeFileId: nextActiveFileId,
-        open: nextFileIds.length > 0 ? current.open : false,
-        displayMode: nextFileIds.length > 0 ? current.displayMode : 'default',
-      };
-    });
-  }, []);
-
-  const hideDocumentPreview = useCallback(() => {
-    setDocumentPreview((current) => ({ ...current, open: false, displayMode: 'default' }));
-  }, []);
-
-  const showDocumentPreview = useCallback(() => {
-    setDocumentPreview((current) => ({
-      ...current,
-      activeFileId: current.activeFileId ?? current.fileIds[0] ?? null,
-      open: current.fileIds.length > 0,
-    }));
-  }, []);
-
-  const expandDocumentPreview = useCallback(() => {
-    setDocumentPreview((current) => ({ ...current, open: true, displayMode: 'expanded' }));
-  }, []);
-
-  const restoreDocumentPreview = useCallback(() => {
-    setDocumentPreview((current) => ({ ...current, displayMode: 'default' }));
-  }, []);
-
-  const clearReviewTransitionTimers = useCallback(() => {
-    transitionTimersRef.current.forEach((timer) => window.clearTimeout(timer));
-    transitionTimersRef.current = [];
-  }, []);
-
-  const setReviewTransitionTimer = useCallback((callback: () => void, delay: number) => {
-    const timer = window.setTimeout(() => {
-      transitionTimersRef.current = transitionTimersRef.current.filter((id) => id !== timer);
-      callback();
-    }, delay);
-    transitionTimersRef.current.push(timer);
   }, []);
 
   const updateActiveSession = useCallback((updater: (session: AiSession) => AiSession) => {
@@ -234,46 +96,14 @@ export default function FolderRecommendationsChatAssistant() {
   }, [activeSessionId]);
 
   const startNewChat = useCallback(() => {
-    clearReviewTransitionTimers();
-    setRightCanvasMotion('idle');
-    setAssistantRailMode('chat');
     setDraftSession(createDraftSession());
     setActiveSessionId(DRAFT_SESSION_ID);
-    setActiveCoreTab('ai');
-  }, [clearReviewTransitionTimers]);
-
-  const selectSession = useCallback((sessionId: string) => {
-    clearReviewTransitionTimers();
-    setRightCanvasMotion('idle');
-    setAssistantRailMode('chat');
-    setActiveSessionId(sessionId);
-    setActiveCoreTab('ai');
-  }, [clearReviewTransitionTimers]);
-
-  // Spotlight ("ask anything") lives at the top level so the top-centre bar, and the
-  // assistant rail's Search row, open the same centred dialog.
-  const openSpotlight = useCallback(() => {
-    setSpotlightValue('');
-    setSpotlightOpen(true);
   }, []);
 
-  const openSelectedFolderOverview = useCallback(() => {
-    if (!selectedDocumentFolder || selectedDocumentFolderFiles.length === 0) {
-      setActiveCoreTab('ai');
-      return;
-    }
-
-    clearReviewTransitionTimers();
-    setRightCanvasMotion('idle');
-    setDraftSession({
-      ...createDraftSession(),
-      state: createFolderOverviewState(selectedDocumentFolder, selectedDocumentFolderFiles),
-      openRightCanvasTabs: ['files'],
-      activeRightCanvasTab: 'files',
-    });
-    setActiveSessionId(DRAFT_SESSION_ID);
-    setActiveCoreTab('ai');
-  }, [clearReviewTransitionTimers, selectedDocumentFolder, selectedDocumentFolderFiles]);
+  const selectSession = useCallback((sessionId: string) => {
+    setActiveSessionId(sessionId);
+    setAgentDockMode((current) => (current === 'collapsed' ? 'docked' : current));
+  }, []);
 
   const dispatch = useCallback((action: WorkspaceAction) => {
     if (action.type === 'NEW_CHAT') {
@@ -319,7 +149,6 @@ export default function FolderRecommendationsChatAssistant() {
 
       const updatedSession: AiSession = {
         ...currentSession,
-        title: createsOrUpdatesThread ? currentSession.title : currentSession.title,
         relativeTime: createsOrUpdatesThread ? '1m' : currentSession.relativeTime,
         state: reducer(currentSession.state, action),
       };
@@ -335,17 +164,21 @@ export default function FolderRecommendationsChatAssistant() {
     });
   }, [activeSessionId, draftSession, startNewChat]);
 
+  // Spotlight ("ask anything") — opened from the top-centre bar; prompts land in the
+  // sidecar chat wherever the user is.
+  const openSpotlight = useCallback(() => {
+    setSpotlightValue('');
+    setSpotlightOpen(true);
+  }, []);
+
   const submitSpotlightPrompt = useCallback((prompt: string) => {
     setSpotlightOpen(false);
-    setAgentDockMode('docked');
-    setActiveCoreTab('ai');
+    setAgentDockMode((current) => (current === 'collapsed' ? 'docked' : current));
     dispatch({ type: 'CHAT_PROMPT_SUBMITTED', prompt });
   }, [dispatch]);
 
-  useEffect(() => clearReviewTransitionTimers, [clearReviewTransitionTimers]);
-
+  // Flow step timers — the sidecar is on every tab, so flows animate regardless of tab.
   useEffect(() => {
-    if (activeCoreTab !== 'ai') return undefined;
     if (state.stage !== 'chat-planning-plan') return undefined;
     const planStepCount = state.flow === 'brief' ? briefPlanSteps.length : planFormationSteps.length;
     if (state.planStepIndex < planStepCount) {
@@ -354,10 +187,9 @@ export default function FolderRecommendationsChatAssistant() {
     }
     const timer = window.setTimeout(() => dispatch({ type: 'PLAN_READY' }), FINAL_STEP_PAUSE_MS);
     return () => window.clearTimeout(timer);
-  }, [activeCoreTab, dispatch, state.flow, state.planStepIndex, state.stage]);
+  }, [dispatch, state.flow, state.planStepIndex, state.stage]);
 
   useEffect(() => {
-    if (activeCoreTab !== 'ai') return undefined;
     if (state.stage !== 'chat-processing-recommendation') return undefined;
     const processingStepCount =
       state.flow === 'filing'
@@ -371,10 +203,9 @@ export default function FolderRecommendationsChatAssistant() {
     }
     const timer = window.setTimeout(() => dispatch({ type: 'RECOMMENDATION_READY' }), FINAL_STEP_PAUSE_MS);
     return () => window.clearTimeout(timer);
-  }, [activeCoreTab, dispatch, state.flow, state.recommendationStepIndex, state.stage]);
+  }, [dispatch, state.flow, state.filingVariant, state.recommendationStepIndex, state.stage]);
 
   useEffect(() => {
-    if (activeCoreTab !== 'ai') return undefined;
     if (state.stage !== 'save-processing') return undefined;
     const saveStepCount = state.flow === 'filing' ? getFilingSpec(state.filingVariant).saveSteps.length : saveSteps.length;
     if (state.saveStepIndex < saveStepCount) {
@@ -383,181 +214,59 @@ export default function FolderRecommendationsChatAssistant() {
     }
     const timer = window.setTimeout(() => dispatch({ type: 'INDEX_SAVED' }), FINAL_STEP_PAUSE_MS);
     return () => window.clearTimeout(timer);
-  }, [activeCoreTab, dispatch, state.flow, state.saveStepIndex, state.stage]);
+  }, [dispatch, state.flow, state.filingVariant, state.saveStepIndex, state.stage]);
 
-  const openValidationPlanContext = useCallback((reducedMotion = false) => {
+  // Structural payloads open on the Documents tab (the room) and bring the structure
+  // forward if the chat was full-screen.
+  const openPayloadTab = useCallback((tab: RightCanvasTab) => {
     updateActiveSession((session) => ({
       ...session,
-      rightCanvasOpen: true,
-      rightCanvasDisplayMode: 'default',
-      openRightCanvasTabs: session.openRightCanvasTabs.includes('validation-plan')
+      openRightCanvasTabs: session.openRightCanvasTabs.includes(tab)
         ? session.openRightCanvasTabs
-        : [...session.openRightCanvasTabs, 'validation-plan'],
-      activeRightCanvasTab: 'validation-plan',
+        : [...session.openRightCanvasTabs, tab],
+      activeRightCanvasTab: tab,
     }));
-    setRightCanvasMotion(reducedMotion ? 'idle' : 'entering-from-right');
-    if (!reducedMotion) {
-      setReviewTransitionTimer(() => setRightCanvasMotion('idle'), REVIEW_ENTER_MS);
-    }
-  }, [setReviewTransitionTimer, updateActiveSession]);
+    setActiveCoreTab('documents');
+    setAgentDockMode((current) => (current === 'expanded' ? 'docked' : current));
+  }, [updateActiveSession]);
 
   const handleViewValidationPlan = useCallback(() => {
-    clearReviewTransitionTimers();
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    openValidationPlanContext(reducedMotion);
-  }, [clearReviewTransitionTimers, openValidationPlanContext]);
+    openPayloadTab('validation-plan');
+  }, [openPayloadTab]);
 
   const handleApproveValidationPlan = useCallback(() => {
     dispatch({ type: 'APPROVE_VALIDATION_PLAN' });
   }, [dispatch]);
 
   const handleOpenFilingReview = useCallback(() => {
-    clearReviewTransitionTimers();
     dispatch({ type: 'OPEN_REVIEW' });
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    updateActiveSession((session) => ({
-      ...session,
-      rightCanvasOpen: true,
-      rightCanvasDisplayMode: 'default',
-      openRightCanvasTabs: session.openRightCanvasTabs.includes('filing-review')
-        ? session.openRightCanvasTabs
-        : [...session.openRightCanvasTabs, 'filing-review'],
-      activeRightCanvasTab: 'filing-review',
-    }));
-    setRightCanvasMotion(reducedMotion ? 'idle' : 'entering-from-right');
-    if (!reducedMotion) {
-      setReviewTransitionTimer(() => setRightCanvasMotion('idle'), REVIEW_ENTER_MS);
-    }
-  }, [clearReviewTransitionTimers, dispatch, setReviewTransitionTimer, updateActiveSession]);
+    openPayloadTab('filing-review');
+  }, [dispatch, openPayloadTab]);
 
-  // Session invariant (Tom, 2026-07-16): file previews open full-screen in ONE click —
-  // never a small-text pane overlaying the folder structure. Restore shrinks it back.
   const handleOpenCitation = useCallback((fileId: string) => {
-    clearReviewTransitionTimers();
-    const tab = `file:${fileId}` as RightCanvasTab;
-    updateActiveSession((session) => ({
-      ...session,
-      rightCanvasOpen: true,
-      rightCanvasDisplayMode: 'expanded',
-      openRightCanvasTabs: session.openRightCanvasTabs.includes(tab)
-        ? session.openRightCanvasTabs
-        : [...session.openRightCanvasTabs, tab],
-      activeRightCanvasTab: tab,
-    }));
-    setRightCanvasMotion('idle');
-  }, [clearReviewTransitionTimers, updateActiveSession]);
+    openPayloadTab(`file:${fileId}` as RightCanvasTab);
+  }, [openPayloadTab]);
 
-  const handleShowRightCanvas = useCallback(() => {
-    clearReviewTransitionTimers();
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    updateActiveSession((session) => ({
-      ...session,
-      rightCanvasOpen: true,
-      activeRightCanvasTab: session.activeRightCanvasTab ?? session.openRightCanvasTabs[0] ?? null,
-    }));
-    setRightCanvasMotion(reducedMotion ? 'idle' : 'entering-from-right');
-    if (!reducedMotion) {
-      setReviewTransitionTimer(() => setRightCanvasMotion('idle'), RIGHT_CANVAS_TOGGLE_MS);
-    }
-  }, [clearReviewTransitionTimers, setReviewTransitionTimer, updateActiveSession]);
-
-  const handleHideRightCanvas = useCallback(() => {
-    clearReviewTransitionTimers();
-    updateActiveSession((session) => ({
-      ...session,
-      rightCanvasOpen: false,
-      rightCanvasDisplayMode: 'default',
-    }));
-    setRightCanvasMotion('idle');
-  }, [clearReviewTransitionTimers, updateActiveSession]);
-
-  const handleExpandRightCanvas = useCallback(() => {
-    clearReviewTransitionTimers();
-    setRightCanvasMotion('idle');
-    updateActiveSession((session) => ({
-      ...session,
-      rightCanvasOpen: true,
-      rightCanvasDisplayMode: 'expanded',
-    }));
-  }, [clearReviewTransitionTimers, updateActiveSession]);
-
-  const handleRestoreRightCanvas = useCallback(() => {
-    clearReviewTransitionTimers();
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    updateActiveSession((session) => ({
-      ...session,
-      rightCanvasDisplayMode: 'default',
-    }));
-    setRightCanvasMotion(reducedMotion ? 'idle' : 'restoring-to-side');
-    if (!reducedMotion) {
-      setReviewTransitionTimer(() => setRightCanvasMotion('idle'), RIGHT_CANVAS_TOGGLE_MS);
-    }
-  }, [clearReviewTransitionTimers, setReviewTransitionTimer, updateActiveSession]);
-
-  const handleAddRightCanvasTab = useCallback((tab: RightCanvasTab) => {
-    clearReviewTransitionTimers();
-    const isFilePreview = tab.startsWith('file:');
-    updateActiveSession((session) => ({
-      ...session,
-      rightCanvasOpen: true,
-      // File previews take the full canvas in one click (Tom's viewer invariant).
-      rightCanvasDisplayMode: isFilePreview ? 'expanded' : session.rightCanvasDisplayMode,
-      openRightCanvasTabs: session.openRightCanvasTabs.includes(tab)
-        ? session.openRightCanvasTabs
-        : [...session.openRightCanvasTabs, tab],
-      activeRightCanvasTab: tab,
-    }));
-    setRightCanvasMotion('idle');
-  }, [clearReviewTransitionTimers, updateActiveSession]);
-
-  const openSkillsPage = useCallback(() => {
-    clearReviewTransitionTimers();
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setAssistantRailMode('skills');
-    setActiveCoreTab('ai');
-    updateActiveSession((session) => ({
-      ...session,
-      rightCanvasOpen: true,
-      rightCanvasDisplayMode: 'default',
-      openRightCanvasTabs: session.openRightCanvasTabs.includes('skills')
-        ? session.openRightCanvasTabs
-        : [...session.openRightCanvasTabs, 'skills'],
-      activeRightCanvasTab: 'skills',
-    }));
-    setRightCanvasMotion(reducedMotion ? 'idle' : 'entering-from-right');
-    if (!reducedMotion) {
-      setReviewTransitionTimer(() => setRightCanvasMotion('idle'), REVIEW_ENTER_MS);
-    }
-  }, [clearReviewTransitionTimers, setReviewTransitionTimer, updateActiveSession]);
+  const handleOpenSavedFiles = useCallback(() => {
+    dispatch({ type: 'OPEN_SAVED_PATH' });
+    openPayloadTab('files');
+  }, [dispatch, openPayloadTab]);
 
   const handleOpenQaItem = useCallback((itemId: string) => {
     setSelectedQaItemId(itemId);
-    clearReviewTransitionTimers();
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    updateActiveSession((session) => ({
-      ...session,
-      rightCanvasOpen: true,
-      rightCanvasDisplayMode: 'default',
-      openRightCanvasTabs: session.openRightCanvasTabs.includes('qa')
-        ? session.openRightCanvasTabs
-        : [...session.openRightCanvasTabs, 'qa'],
-      activeRightCanvasTab: 'qa',
-    }));
-    setActiveCoreTab('ai');
-    setRightCanvasMotion(reducedMotion ? 'idle' : 'entering-from-right');
-    if (!reducedMotion) {
-      setReviewTransitionTimer(() => setRightCanvasMotion('idle'), REVIEW_ENTER_MS);
-    }
-  }, [clearReviewTransitionTimers, setReviewTransitionTimer, updateActiveSession]);
+    openPayloadTab('qa');
+  }, [openPayloadTab]);
+
+  const openSkillsPage = useCallback(() => {
+    openPayloadTab('skills');
+  }, [openPayloadTab]);
+
+  const handleShowStructureIndex = useCallback(() => {
+    updateActiveSession((session) => ({ ...session, activeRightCanvasTab: null }));
+  }, [updateActiveSession]);
 
   const handleSelectRightCanvasTab = useCallback((tab: RightCanvasTab) => {
     updateActiveSession((session) => ({ ...session, activeRightCanvasTab: tab }));
-    setRightCanvasMotion('idle');
-  }, [updateActiveSession]);
-
-  // Structure layout: deselect all tabs and return the room index to the stage.
-  const handleShowStructureIndex = useCallback(() => {
-    updateActiveSession((session) => ({ ...session, activeRightCanvasTab: null }));
   }, [updateActiveSession]);
 
   const handleCloseRightCanvasTab = useCallback((tab: RightCanvasTab) => {
@@ -574,71 +283,24 @@ export default function FolderRecommendationsChatAssistant() {
         ...session,
         openRightCanvasTabs: nextTabs,
         activeRightCanvasTab: nextActiveTab,
-        rightCanvasOpen: nextTabs.length > 0,
       };
     });
-    setRightCanvasMotion('idle');
   }, [updateActiveSession]);
 
-  const handleOpenSavedFiles = useCallback(() => {
-    dispatch({ type: 'OPEN_SAVED_PATH' });
-    handleAddRightCanvasTab('files');
-  }, [dispatch, handleAddRightCanvasTab]);
-
-  const handleDocumentFolderChange = useCallback((folderId: string | null) => {
-    setSelectedDocumentFolderId(folderId);
-  }, []);
-
-  const handleOpenDocumentQa = useCallback((target: QaFocusTarget) => {
-    setDocumentQaFocusTarget(target);
-    setActiveCoreTab('qa');
-  }, []);
-
-  const handleOpenDocumentFileFromSpotlight = useCallback((fileId: string) => {
-    clearReviewTransitionTimers();
-    setRightCanvasMotion('idle');
-    const containingFolderId = findSellerContainingFolderId(fileId);
-    if (containingFolderId) {
-      setSelectedDocumentFolderId(containingFolderId);
-      setDocumentRevealKey((current) => current + 1);
-    }
-    openDocumentPreview(fileId);
-    setActiveCoreTab('documents');
-  }, [clearReviewTransitionTimers, openDocumentPreview]);
-
   const handleJumpToDocuments = useCallback(() => {
-    clearReviewTransitionTimers();
-    setRightCanvasMotion('idle');
     setActiveCoreTab('documents');
-  }, [clearReviewTransitionTimers]);
+  }, []);
 
   const handleJumpToQa = useCallback(() => {
-    clearReviewTransitionTimers();
-    setDocumentQaFocusTarget(null);
     setActiveCoreTab('qa');
-  }, [clearReviewTransitionTimers]);
+  }, []);
 
   const handleJumpToNotes = useCallback(() => {
-    clearReviewTransitionTimers();
-    setRightCanvasMotion('idle');
     setActiveCoreTab('notes');
-  }, [clearReviewTransitionTimers]);
+  }, []);
 
   const navItems = useMemo<NavItem[]>(
     () => [
-      {
-        label: 'Datasite AI',
-        icon: <DatasiteAiNavIcon />,
-        active: activeCoreTab === 'ai',
-        onClick: () => {
-          if (activeCoreTab === 'documents' && selectedDocumentFolder) {
-            openSelectedFolderOverview();
-            return;
-          }
-          dispatch({ type: 'OPEN_ASSISTANT_FULL' });
-          setActiveCoreTab('ai');
-        },
-      },
       {
         label: 'Documents',
         icon: <FontAwesomeIcon icon={faFileLines} />,
@@ -649,10 +311,7 @@ export default function FolderRecommendationsChatAssistant() {
         label: 'Q&A',
         icon: <FontAwesomeIcon icon={faCommentsQuestion} />,
         active: activeCoreTab === 'qa',
-        onClick: () => {
-          setDocumentQaFocusTarget(null);
-          setActiveCoreTab('qa');
-        },
+        onClick: () => setActiveCoreTab('qa'),
       },
       {
         label: 'Q&A table',
@@ -667,7 +326,7 @@ export default function FolderRecommendationsChatAssistant() {
         onClick: () => setActiveCoreTab('notes'),
       },
     ],
-    [activeCoreTab, openSelectedFolderOverview, selectedDocumentFolder]
+    [activeCoreTab]
   );
 
   const recentChats = useMemo<RecentChat[]>(
@@ -678,6 +337,8 @@ export default function FolderRecommendationsChatAssistant() {
     })),
     [sessions]
   );
+
+  const agentExpanded = agentDockMode === 'expanded';
 
   return (
     <DatasitePrototypeShell
@@ -700,19 +361,19 @@ export default function FolderRecommendationsChatAssistant() {
       topBarActions={
         <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', mr: 1 }}>
           {([
-            { layout: 'structure' as const, icon: faFolderTree, label: 'Room-first — the index stays on stage, agent docked right' },
-            { layout: 'chat' as const, icon: faComments, label: 'Chat-first — conversation on stage, context canvas right' },
-          ]).map(({ layout, icon, label }) => (
-            <Tooltip key={layout} title={label}>
+            { mode: 'docked' as const, icon: faFolderTree, label: 'Room-first — the index stays on stage, agent docked right', pressed: !agentExpanded },
+            { mode: 'expanded' as const, icon: faComments, label: 'Chat-first — the conversation takes the stage', pressed: agentExpanded },
+          ]).map(({ mode, icon, label, pressed }) => (
+            <Tooltip key={mode} title={label}>
               <Box
                 component="button"
-                aria-pressed={workspaceLayout === layout}
-                onClick={() => setWorkspaceLayout(layout)}
+                aria-pressed={pressed}
+                onClick={() => setAgentDockMode(mode)}
                 sx={{
                   border: '1px solid',
-                  borderColor: workspaceLayout === layout ? 'text.primary' : 'divider',
-                  bgcolor: workspaceLayout === layout ? 'text.primary' : 'transparent',
-                  color: workspaceLayout === layout ? 'background.paper' : 'text.secondary',
+                  borderColor: pressed ? 'text.primary' : 'divider',
+                  bgcolor: pressed ? 'text.primary' : 'transparent',
+                  color: pressed ? 'background.paper' : 'text.secondary',
                   borderRadius: '999px',
                   px: 1,
                   py: 0.4,
@@ -761,100 +422,58 @@ export default function FolderRecommendationsChatAssistant() {
             overflow: 'hidden',
             borderRadius: '16px',
             bgcolor: 'background.paper',
+            display: 'flex',
+            position: 'relative',
           }}
         >
-          {activeCoreTab === 'ai' && workspaceLayout === 'structure' ? (
-            <StructureWorkspace
-              state={state}
-              dispatch={dispatch}
-              seat={activeSeat}
-              openTabs={openRightCanvasTabs}
-              activeTab={activeRightCanvasTab}
-              dockMode={agentDockMode}
-              onDockModeChange={setAgentDockMode}
-              onNewChat={startNewChat}
-              onOpenSkillsPage={openSkillsPage}
-              onViewPlan={handleViewValidationPlan}
-              onApprovePlan={handleApproveValidationPlan}
-              onOpenSavedFiles={handleOpenSavedFiles}
-              onOpenQaItem={handleOpenQaItem}
-              onOpenFilingReview={handleOpenFilingReview}
-              onOpenCitation={handleOpenCitation}
-              onAddTab={handleAddRightCanvasTab}
-              onSelectTab={handleSelectRightCanvasTab}
-              onCloseTab={handleCloseRightCanvasTab}
-              onShowIndex={handleShowStructureIndex}
-              notesByRowId={qaNotesByRowId}
-              onNoteChange={handleQaNoteChange}
-              selectedQaItemId={selectedQaItemId}
-            />
+          {!agentExpanded ? (
+            <Box sx={{ flex: 1, minWidth: 0, height: '100%', minHeight: 0, overflow: 'hidden' }}>
+              {activeCoreTab === 'documents' ? (
+                <RoomWorkspacePane
+                  state={state}
+                  dispatch={dispatch}
+                  openTabs={openRightCanvasTabs}
+                  activeTab={activeRightCanvasTab}
+                  onAddTab={openPayloadTab}
+                  onSelectTab={handleSelectRightCanvasTab}
+                  onCloseTab={handleCloseRightCanvasTab}
+                  onShowIndex={handleShowStructureIndex}
+                  notesByRowId={qaNotesByRowId}
+                  onNoteChange={handleQaNoteChange}
+                  selectedQaItemId={selectedQaItemId}
+                />
+              ) : null}
+              {activeCoreTab === 'qa' ? (
+                <RightContextCanvasQaView focusTarget={null} />
+              ) : null}
+              {activeCoreTab === 'review' ? (
+                <LegalReviewWorkspace
+                  state={state}
+                  dispatch={dispatch}
+                  notesByRowId={qaNotesByRowId}
+                  onNoteChange={handleQaNoteChange}
+                />
+              ) : null}
+              {activeCoreTab === 'notes' ? <NotesTab /> : null}
+            </Box>
           ) : null}
-          {activeCoreTab === 'ai' && workspaceLayout === 'chat' ? (
-            <AiWorkspace
-              activeSessionId={activeSessionId}
-              activeMode={assistantRailMode}
-              recentChats={recentChats}
-              state={state}
-              dispatch={dispatch}
-              rightCanvasOpen={rightCanvasOpen}
-              openRightCanvasTabs={openRightCanvasTabs}
-              activeRightCanvasTab={activeRightCanvasTab}
-              rightCanvasExpanded={rightCanvasExpanded}
-              rightCanvasBasis={rightCanvasBasis}
-              rightCanvasMotion={rightCanvasMotion}
-              reviewOpen={reviewOpen}
-              composerPlaceholder={getComposerPlaceholderForRightTab(activeRightCanvasTab)}
-              onNewChat={startNewChat}
-              onSelectSession={selectSession}
-              onViewPlan={handleViewValidationPlan}
-              onApprovePlan={handleApproveValidationPlan}
-              onOpenSavedFiles={handleOpenSavedFiles}
-              onOpenQaItem={handleOpenQaItem}
-              onOpenFilingReview={handleOpenFilingReview}
-              onOpenCitation={handleOpenCitation}
-              seat={activeSeat}
-              onOpenSearch={openSpotlight}
-              onOpenSkillsPage={openSkillsPage}
-              onShowRightCanvas={handleShowRightCanvas}
-              onHideRightCanvas={handleHideRightCanvas}
-              onExpandRightCanvas={handleExpandRightCanvas}
-              onRestoreRightCanvas={handleRestoreRightCanvas}
-              onAddRightCanvasTab={handleAddRightCanvasTab}
-              onSelectRightCanvasTab={handleSelectRightCanvasTab}
-              onCloseRightCanvasTab={handleCloseRightCanvasTab}
-              notesByRowId={qaNotesByRowId}
-              onNoteChange={handleQaNoteChange}
-              selectedQaItemId={selectedQaItemId}
-            />
-          ) : null}
-          {activeCoreTab === 'documents' ? (
-            <DocumentsTab
-              selectedFolderId={selectedDocumentFolderId}
-              revealKey={documentRevealKey}
-              preview={documentPreview}
-              state={state}
-              dispatch={dispatch}
-              onSelectedFolderChange={handleDocumentFolderChange}
-              onOpenFilePreview={openDocumentPreview}
-              onSelectFilePreview={selectDocumentPreview}
-              onCloseFilePreview={closeDocumentPreview}
-              onHidePreview={hideDocumentPreview}
-              onShowPreview={showDocumentPreview}
-              onExpandPreview={expandDocumentPreview}
-              onRestorePreview={restoreDocumentPreview}
-              onOpenQa={handleOpenDocumentQa}
-            />
-          ) : null}
-          {activeCoreTab === 'qa' ? <QaTab focusTarget={documentQaFocusTarget} /> : null}
-          {activeCoreTab === 'review' ? (
-            <ReviewTab
-              state={state}
-              dispatch={dispatch}
-              notesByRowId={qaNotesByRowId}
-              onNoteChange={handleQaNoteChange}
-            />
-          ) : null}
-          {activeCoreTab === 'notes' ? <NotesTab /> : null}
+
+          <AgentDock
+            state={state}
+            dispatch={dispatch}
+            seat={activeSeat}
+            dockMode={agentDockMode}
+            activeTab={activeRightCanvasTab}
+            onDockModeChange={setAgentDockMode}
+            onNewChat={startNewChat}
+            onOpenSkillsPage={openSkillsPage}
+            onViewPlan={handleViewValidationPlan}
+            onApprovePlan={handleApproveValidationPlan}
+            onOpenSavedFiles={handleOpenSavedFiles}
+            onOpenQaItem={handleOpenQaItem}
+            onOpenFilingReview={handleOpenFilingReview}
+            onOpenCitation={handleOpenCitation}
+          />
         </Box>
         <SearchSpotlightDialog
           open={spotlightOpen}
@@ -873,7 +492,7 @@ export default function FolderRecommendationsChatAssistant() {
           }}
           onOpenDocumentFile={(fileId) => {
             setSpotlightOpen(false);
-            handleOpenDocumentFileFromSpotlight(fileId);
+            handleOpenCitation(fileId);
           }}
           onJumpToDocuments={() => {
             setSpotlightOpen(false);
@@ -900,928 +519,32 @@ export default function FolderRecommendationsChatAssistant() {
   );
 }
 
-function AiWorkspace({
-  activeSessionId,
-  activeMode,
-  recentChats,
-  state,
-  dispatch,
-  rightCanvasOpen,
-  openRightCanvasTabs,
-  activeRightCanvasTab,
-  rightCanvasExpanded,
-  rightCanvasBasis,
-  rightCanvasMotion,
-  reviewOpen,
-  composerPlaceholder,
-  onNewChat,
-  onSelectSession,
-  onViewPlan,
-  onApprovePlan,
-  onOpenSavedFiles,
-  onOpenQaItem,
-  onOpenFilingReview,
-  onOpenCitation,
-  seat,
-  onOpenSearch,
-  onOpenSkillsPage,
-  onShowRightCanvas,
-  onHideRightCanvas,
-  onExpandRightCanvas,
-  onRestoreRightCanvas,
-  onAddRightCanvasTab,
-  onSelectRightCanvasTab,
-  onCloseRightCanvasTab,
-  notesByRowId,
-  onNoteChange,
-  selectedQaItemId,
-}: {
-  activeSessionId: string;
-  activeMode: AssistantRailMode;
-  recentChats: RecentChat[];
-  state: WorkspaceState;
-  dispatch: (action: WorkspaceAction) => void;
-  rightCanvasOpen: boolean;
-  openRightCanvasTabs: RightCanvasTab[];
-  activeRightCanvasTab: RightCanvasTab | null;
-  rightCanvasExpanded: boolean;
-  rightCanvasBasis: string;
-  rightCanvasMotion: RightCanvasMotion;
-  reviewOpen: boolean;
-  composerPlaceholder?: string;
-  onNewChat: () => void;
-  onSelectSession: (sessionId: string) => void;
-  onViewPlan: () => void;
-  onApprovePlan: () => void;
-  onOpenSavedFiles: () => void;
-  onOpenQaItem: (itemId: string) => void;
-  onOpenFilingReview: () => void;
-  onOpenCitation: (fileId: string) => void;
-  seat: SeatId;
-  onOpenSearch: () => void;
-  onOpenSkillsPage: () => void;
-  onShowRightCanvas: () => void;
-  onHideRightCanvas: () => void;
-  onExpandRightCanvas: () => void;
-  onRestoreRightCanvas: () => void;
-  onAddRightCanvasTab: (tab: RightCanvasTab) => void;
-  onSelectRightCanvasTab: (tab: RightCanvasTab) => void;
-  onCloseRightCanvasTab: (tab: RightCanvasTab) => void;
-  notesByRowId: Record<string, string>;
-  onNoteChange: (rowId: string, value: string) => void;
-  selectedQaItemId: string | null;
-}) {
-  if (state.stage === 'documents-view') {
-    return <SandboxFolderStructureView state={state} dispatch={dispatch} />;
-  }
-
-  return (
-    <Box
-      sx={{
-        height: '100%',
-        minHeight: 0,
-        display: 'flex',
-        overflow: 'hidden',
-        bgcolor: 'background.paper',
-      }}
-    >
-      <Box
-        sx={{
-          flex: rightCanvasExpanded ? `0 0 ${ASSISTANT_RAIL_BASIS}` : '1 1 auto',
-          width: rightCanvasExpanded ? ASSISTANT_RAIL_BASIS : 'auto',
-          minWidth: 0,
-          height: '100%',
-          transition: `width ${RIGHT_CANVAS_TOGGLE_MS}ms cubic-bezier(0.2, 0, 0, 1), flex-basis ${RIGHT_CANVAS_TOGGLE_MS}ms cubic-bezier(0.2, 0, 0, 1)`,
-        }}
-      >
-        <AssistantPanel
-          activeSessionId={activeSessionId}
-          activeMode={activeMode}
-          recentChats={recentChats}
-          state={state}
-          dispatch={dispatch}
-          onNewChat={onNewChat}
-          onSelectSession={onSelectSession}
-          onViewPlan={onViewPlan}
-          onApprovePlan={onApprovePlan}
-          onOpenSavedFiles={onOpenSavedFiles}
-          onOpenQaItem={onOpenQaItem}
-          onOpenFilingReview={onOpenFilingReview}
-          onOpenCitation={onOpenCitation}
-          seat={seat}
-          onOpenSkills={onOpenSkillsPage}
-          onOpenSearch={onOpenSearch}
-          composerPlaceholder={composerPlaceholder}
-          railOnly={rightCanvasExpanded}
-        />
-      </Box>
-
-      {rightCanvasOpen ? (
-        <Box
-          sx={{
-            flex: rightCanvasExpanded ? '1 1 0' : `0 0 ${rightCanvasBasis}`,
-            width: rightCanvasExpanded ? 'auto' : rightCanvasBasis,
-            minWidth: 0,
-            height: '100%',
-            overflow: 'hidden',
-            opacity: 1,
-            transform: 'translateX(0)',
-            transition: `opacity ${RIGHT_CANVAS_TOGGLE_MS}ms cubic-bezier(0.2, 0, 0, 1), transform ${RIGHT_CANVAS_TOGGLE_MS}ms cubic-bezier(0.2, 0, 0, 1), flex-basis ${RIGHT_CANVAS_TOGGLE_MS}ms cubic-bezier(0.2, 0, 0, 1)`,
-          }}
-        >
-          <RightContextCanvas
-            openTabs={openRightCanvasTabs}
-            activeTab={activeRightCanvasTab}
-            state={state}
-            dispatch={dispatch}
-            expanded={rightCanvasExpanded}
-            motion={rightCanvasMotion}
-            onHideCanvas={onHideRightCanvas}
-            onExpandCanvas={onExpandRightCanvas}
-            onRestoreCanvas={onRestoreRightCanvas}
-            onAddTab={onAddRightCanvasTab}
-            onSelectTab={onSelectRightCanvasTab}
-            onCloseTab={onCloseRightCanvasTab}
-            onOpenSavedFiles={onOpenSavedFiles}
-            notesByRowId={notesByRowId}
-            onNoteChange={onNoteChange}
-            selectedQaItemId={selectedQaItemId}
-            onOpenQaItem={onOpenQaItem}
-          />
-        </Box>
-      ) : (
-        <CollapsedRightCanvasToggle
-          hasReview={reviewOpen}
-          onOpen={onShowRightCanvas}
-        />
-      )}
-    </Box>
-  );
-}
-
-function DocumentsTab({
-  selectedFolderId,
-  revealKey,
-  preview,
-  state,
-  dispatch,
-  onSelectedFolderChange,
-  onOpenFilePreview,
-  onSelectFilePreview,
-  onCloseFilePreview,
-  onHidePreview,
-  onShowPreview,
-  onExpandPreview,
-  onRestorePreview,
-  onOpenQa,
-}: {
-  selectedFolderId: string | null;
-  revealKey: number;
-  preview: DocumentPreviewState;
-  state: WorkspaceState;
-  dispatch: (action: WorkspaceAction) => void;
-  onSelectedFolderChange: (folderId: string | null) => void;
-  onOpenFilePreview: (fileId: string) => void;
-  onSelectFilePreview: (fileId: string) => void;
-  onCloseFilePreview: (fileId: string) => void;
-  onHidePreview: () => void;
-  onShowPreview: () => void;
-  onExpandPreview: () => void;
-  onRestorePreview: () => void;
-  onOpenQa: (target: QaFocusTarget) => void;
-}) {
-  const handlePanelFolderSelect = (folderId: string | null) => {
-    onSelectedFolderChange(folderId);
-  };
-  const previewExpanded = preview.open && preview.displayMode === 'expanded';
-
-  return (
-    <Box sx={{ height: '100%', minHeight: 0, p: 1, boxSizing: 'border-box', bgcolor: 'background.defaultAlt' }}>
-      <Box
-        sx={{
-          height: '100%',
-          minHeight: 0,
-          overflow: 'hidden',
-          borderRadius: '16px',
-          bgcolor: 'background.paper',
-          display: 'flex',
-        }}
-      >
-        <DocumentsFolderPanel
-          sections={REVIEWER_DOCUMENT_SECTIONS}
-          selectedFolderId={selectedFolderId}
-          revealKey={revealKey}
-          onSelectedFolderChange={handlePanelFolderSelect}
-        />
-        <Box
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            height: '100%',
-            minHeight: 0,
-            overflow: 'hidden',
-            borderLeft: '1px solid',
-            borderColor: 'divider',
-            display: 'flex',
-            position: 'relative',
-          }}
-        >
-          <Box
-            sx={{
-              flex: 1,
-              minWidth: 0,
-              height: '100%',
-              minHeight: 0,
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <RightContextCanvasFilesView
-              mode="browse"
-              selectedFolderId={selectedFolderId}
-              onSelectedFolderChange={onSelectedFolderChange}
-              attachedFileIds={state.attachedFileIds}
-              attachedFolderIds={state.attachedFolderIds}
-              onToggleFileAttachment={(fileId) => dispatch({ type: 'TOGGLE_ATTACHMENT', fileId })}
-              onToggleFolderAttachment={(folderId) => {
-                const nextFolderIds = state.attachedFolderIds.includes(folderId)
-                  ? state.attachedFolderIds.filter((id) => id !== folderId)
-                  : [...state.attachedFolderIds, folderId];
-                dispatch({ type: 'SET_CONTEXT_REFERENCES', fileIds: state.attachedFileIds, folderIds: nextFolderIds });
-              }}
-              onOpenQa={onOpenQa}
-              onOpenFile={onOpenFilePreview}
-              onShowHiddenPreview={!preview.open && preview.fileIds.length > 0 ? onShowPreview : undefined}
-              source={SELLER_INDEX_SOURCE}
-            />
-          </Box>
-          {preview.open && preview.activeFileId ? (
-          <Box
-            sx={{
-              flex: previewExpanded ? undefined : `0 0 ${DOCUMENT_PREVIEW_RAIL_BASIS}`,
-              width: previewExpanded ? 'auto' : DOCUMENT_PREVIEW_RAIL_BASIS,
-              minWidth: 0,
-              height: '100%',
-              overflow: 'hidden',
-              borderLeft: previewExpanded ? 0 : '1px solid',
-              borderColor: 'divider',
-              bgcolor: 'background.paper',
-              ...(previewExpanded
-                ? {
-                    position: 'absolute',
-                    inset: 0,
-                    zIndex: 3,
-                  }
-                : null),
-              transition: `flex-basis ${RIGHT_CANVAS_TOGGLE_MS}ms cubic-bezier(0.2, 0, 0, 1), width ${RIGHT_CANVAS_TOGGLE_MS}ms cubic-bezier(0.2, 0, 0, 1)`,
-            }}
-          >
-            <DocumentsPreviewRail
-              preview={preview}
-              state={state}
-              dispatch={dispatch}
-              expanded={previewExpanded}
-              onSelectFile={onSelectFilePreview}
-              onCloseFile={onCloseFilePreview}
-              onHide={onHidePreview}
-              onExpand={onExpandPreview}
-              onRestore={onRestorePreview}
-            />
-          </Box>
-          ) : null}
-        </Box>
-      </Box>
-    </Box>
-  );
-}
-
-function DocumentsPreviewRail({
-  preview,
-  state,
-  dispatch,
-  expanded,
-  onSelectFile,
-  onCloseFile,
-  onHide,
-  onExpand,
-  onRestore,
-}: {
-  preview: DocumentPreviewState;
-  state: WorkspaceState;
-  dispatch: (action: WorkspaceAction) => void;
-  expanded: boolean;
-  onSelectFile: (fileId: string) => void;
-  onCloseFile: (fileId: string) => void;
-  onHide: () => void;
-  onExpand: () => void;
-  onRestore: () => void;
-}) {
-  const activeFileId = preview.activeFileId;
-  if (!activeFileId) return null;
-
-  return (
-    <Stack sx={{ height: '100%', minHeight: 0, bgcolor: 'background.paper', overflow: 'hidden' }}>
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1}
-        sx={{
-          minHeight: 67,
-          px: 2.5,
-          pt: 1.5,
-          pb: 1,
-          boxSizing: 'border-box',
-          flexShrink: 0,
-        }}
-      >
-        <Stack
-          direction="row"
-          alignItems="center"
-          spacing={0.75}
-          sx={{
-            minWidth: 0,
-            overflowX: 'auto',
-            scrollbarWidth: 'none',
-            '&::-webkit-scrollbar': { display: 'none' },
-          }}
-        >
-          {preview.fileIds.map((fileId) => (
-            <DocumentPreviewTabPill
-              key={fileId}
-              fileId={fileId}
-              selected={activeFileId === fileId}
-              onSelect={onSelectFile}
-              onClose={onCloseFile}
-            />
-          ))}
-        </Stack>
-
-        <Box sx={{ flex: 1 }} />
-
-        <Tooltip title={expanded ? 'Restore document preview' : 'Expand document preview'}>
-          <IconButton
-            size="small"
-            aria-label={expanded ? 'Restore document preview' : 'Expand document preview'}
-            onClick={expanded ? onRestore : onExpand}
-            sx={{ width: 30, height: 30 }}
-          >
-            <FontAwesomeIcon
-              icon={expanded ? faArrowDownLeftAndArrowUpRightToCenter : faArrowUpRightAndArrowDownLeftFromCenter}
-              style={{ fontSize: 13 }}
-            />
-          </IconButton>
-        </Tooltip>
-
-        <Tooltip title="Hide document preview">
-          <IconButton
-            size="small"
-            aria-label="Hide document preview"
-            onClick={onHide}
-            sx={{ width: 30, height: 30 }}
-          >
-            <FontAwesomeIcon icon={faSidebarFlip} style={{ fontSize: 14 }} />
-          </IconButton>
-        </Tooltip>
-      </Stack>
-
-      <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-        <RightContextCanvasFileDetailView
-          fileId={activeFileId}
-          attached={state.attachedFileIds.includes(activeFileId)}
-          onToggleAttachment={() => dispatch({ type: 'TOGGLE_ATTACHMENT', fileId: activeFileId })}
-        />
-      </Box>
-    </Stack>
-  );
-}
-
-function DocumentPreviewTabPill({
-  fileId,
-  selected,
-  onSelect,
-  onClose,
-}: {
-  fileId: string;
-  selected: boolean;
-  onSelect: (fileId: string) => void;
-  onClose: (fileId: string) => void;
-}) {
-  const file = findSellerFileById(fileId);
-  const label = file?.name ?? 'File preview';
-
-  return (
-    <Box
-      role="tab"
-      aria-selected={selected}
-      tabIndex={0}
-      onClick={() => onSelect(fileId)}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        onSelect(fileId);
-      }}
-      sx={{
-        minHeight: 30,
-        borderRadius: '999px',
-        border: '1px solid',
-        borderColor: selected ? 'text.primary' : 'divider',
-        px: 1.25,
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 0.75,
-        fontSize: 13,
-        fontWeight: selected ? 500 : 400,
-        color: 'text.primary',
-        bgcolor: selected ? 'action.hover' : 'background.paper',
-        cursor: 'pointer',
-        whiteSpace: 'nowrap',
-        outline: 'none',
-        '&:focus-visible': {
-          boxShadow: (theme) => `0 0 0 2px ${theme.palette.action.focus}`,
-        },
-      }}
-    >
-      <FontAwesomeIcon icon={faFileLines} style={{ fontSize: 12, flexShrink: 0 }} />
-      <Box
-        component="span"
-        sx={{
-          minWidth: 0,
-          maxWidth: 210,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {label}
-      </Box>
-      <Tooltip title={`Remove ${label} tab`}>
-        <IconButton
-          size="small"
-          aria-label={`Remove ${label} tab`}
-          onClick={(event) => {
-            event.stopPropagation();
-            onClose(fileId);
-          }}
-          sx={{ width: 20, height: 20, ml: 0.25 }}
-        >
-          <FontAwesomeIcon icon={faXmark} style={{ fontSize: 11 }} />
-        </IconButton>
-      </Tooltip>
-    </Box>
-  );
-}
-
-function DocumentsFolderPanel({
-  sections,
-  selectedFolderId,
-  revealKey,
-  onSelectedFolderChange,
-}: {
-  sections: DocumentSourceSection[];
-  selectedFolderId: string | null;
-  revealKey: number;
-  onSelectedFolderChange: (folderId: string | null) => void;
-}) {
-  const [query, setQuery] = useState('');
-  const [expandedSectionIds, setExpandedSectionIds] = useState<Set<string>>(() => new Set());
-  const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(() => new Set());
-
-  const normalizedQuery = normalizeFolderPanelQuery(query);
-  const searchGroups = useMemo(
-    () => getFolderPanelSearchGroups(normalizedQuery, sections),
-    [normalizedQuery, sections]
-  );
-
-  const revealFolder = useCallback((folderId: string, section: DocumentSourceSection) => {
-    const ancestorIds = getFolderAncestorIds(folderId, section.source.tree);
-    setExpandedSectionIds((current) => addToSet(current, section.id));
-    setExpandedFolderIds((current) => {
-      const next = new Set(current);
-      ancestorIds.forEach((ancestorId) => next.add(ancestorId));
-      return next;
-    });
-  }, []);
-
-  const selectFolder = useCallback((folderId: string, section: DocumentSourceSection) => {
-    revealFolder(folderId, section);
-    onSelectedFolderChange(folderId);
-  }, [onSelectedFolderChange, revealFolder]);
-
-  useEffect(() => {
-    if (!selectedFolderId) return;
-    if (revealKey > 0) setQuery('');
-    const selectedSection = sections.find((section) => findSellerFolderById(selectedFolderId, section.source));
-    if (!selectedSection) return;
-    revealFolder(selectedFolderId, selectedSection);
-  }, [revealFolder, revealKey, sections, selectedFolderId]);
-
-  return (
-    <Box
-      sx={{
-        width: 236,
-        flex: '0 0 236px',
-        minWidth: 0,
-        height: '100%',
-        minHeight: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        bgcolor: 'background.paper',
-      }}
-    >
-      <Stack spacing={1.25} sx={{ px: 2, pt: 2, pb: 1.25, flexShrink: 0 }}>
-        <Box
-          sx={{
-            minHeight: 34,
-            border: '1px solid',
-            borderColor: 'divider',
-            borderRadius: 1.25,
-            display: 'flex',
-            alignItems: 'center',
-            px: 1,
-            gap: 1,
-            bgcolor: 'background.default',
-            '&:focus-within': {
-              borderColor: 'text.secondary',
-              bgcolor: 'background.paper',
-            },
-          }}
-        >
-          <FontAwesomeIcon icon={faMagnifyingGlass} style={{ fontSize: 13, opacity: 0.62 }} />
-          <InputBase
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search folders"
-            inputProps={{ 'aria-label': 'Search folders' }}
-            sx={{ flex: 1, minWidth: 0, fontSize: 13 }}
-          />
-          {query ? (
-            <Tooltip title="Clear search">
-              <IconButton
-                size="small"
-                aria-label="Clear folder search"
-                onClick={() => setQuery('')}
-                sx={{ width: 22, height: 22 }}
-              >
-                <FontAwesomeIcon icon={faXmark} style={{ fontSize: 11 }} />
-              </IconButton>
-            </Tooltip>
-          ) : null}
-        </Box>
-      </Stack>
-
-      <Box
-        sx={{
-          flex: 1,
-          minHeight: 0,
-          overflow: 'auto',
-          overscrollBehavior: 'contain',
-          px: 1.25,
-          pb: 2,
-        }}
-      >
-        {normalizedQuery ? (
-          <Stack spacing={1}>
-            {searchGroups.some((group) => group.folders.length > 0) ? (
-              searchGroups.map((group) => (
-                group.folders.length > 0 ? (
-                  <Stack key={group.section.id} spacing={0.25}>
-                    <Typography sx={{ px: 1, py: 0.5, fontSize: 11, fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase' }}>
-                      {group.section.label}
-                    </Typography>
-                    {group.folders.map((folder) => (
-                      <FolderSearchResultRow
-                        key={folder.id}
-                        folder={folder}
-                        selected={folder.id === selectedFolderId}
-                        onSelect={() => selectFolder(folder.id, group.section)}
-                      />
-                    ))}
-                  </Stack>
-                ) : null
-              ))
-            ) : (
-              <Stack spacing={1} alignItems="center" sx={{ px: 2, py: 5, color: 'text.secondary' }}>
-                <FontAwesomeIcon icon={faMagnifyingGlass} style={{ fontSize: 18 }} />
-                <Typography sx={{ fontSize: 13, textAlign: 'center' }}>No matching folders.</Typography>
-              </Stack>
-            )}
-          </Stack>
-        ) : (
-          <Box role="tree" aria-label="Document folder navigation">
-            {sections.map((section) => {
-              const expanded = expandedSectionIds.has(section.id);
-              const rootSelected = selectedFolderId === null;
-              const folderNodes = section.source.tree.filter(isSellerFolderNode);
-
-              return (
-                <Box key={section.id}>
-                  <Stack
-                    role="treeitem"
-                    aria-expanded={expanded}
-                    direction="row"
-                    alignItems="center"
-                    spacing={0.5}
-                    tabIndex={0}
-                    onClick={() => onSelectedFolderChange(null)}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'Enter' && event.key !== ' ') return;
-                      event.preventDefault();
-                      onSelectedFolderChange(null);
-                    }}
-                    sx={{
-                      minHeight: 34,
-                      px: 0.75,
-                      borderRadius: 1,
-                      cursor: 'pointer',
-                      outline: 'none',
-                      bgcolor: rootSelected ? 'action.selected' : 'transparent',
-                      color: 'text.primary',
-                      '&:hover': { bgcolor: rootSelected ? 'action.selected' : 'action.hover' },
-                      '&:focus-visible': { boxShadow: (theme) => `0 0 0 2px ${theme.palette.action.focus}` },
-                    }}
-                  >
-                    <IconButton
-                      size="small"
-                      aria-label={expanded ? `Collapse ${section.label}` : `Expand ${section.label}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setExpandedSectionIds((current) => toggleSetValue(current, section.id));
-                      }}
-                      sx={{ width: 22, height: 22, color: 'text.secondary' }}
-                    >
-                      <FontAwesomeIcon icon={expanded ? faChevronDown : faChevronRight} style={{ fontSize: 11 }} />
-                    </IconButton>
-                    <Typography
-                      sx={{
-                        flex: 1,
-                        minWidth: 0,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        fontSize: 13.5,
-                        fontWeight: rootSelected ? 600 : 500,
-                      }}
-                    >
-                      {section.label}
-                    </Typography>
-                  </Stack>
-
-                  {expanded ? (
-                    <Box role="group" sx={{ mt: 0.25 }}>
-                      {folderNodes.map((node) => (
-                        <DocumentsFolderTreeNode
-                          key={node.id}
-                          node={node}
-                          section={section}
-                          depth={0}
-                          selectedFolderId={selectedFolderId}
-                          expandedFolderIds={expandedFolderIds}
-                          onToggleFolder={(folderId) => setExpandedFolderIds((current) => toggleSetValue(current, folderId))}
-                          onSelectFolder={selectFolder}
-                        />
-                      ))}
-                    </Box>
-                  ) : null}
-                </Box>
-              );
-            })}
-          </Box>
-        )}
-      </Box>
-    </Box>
-  );
-}
-
-function DocumentsFolderTreeNode({
-  node,
-  section,
-  depth,
-  selectedFolderId,
-  expandedFolderIds,
-  onToggleFolder,
-  onSelectFolder,
-}: {
-  node: SellerIndexFolderNode;
-  section: DocumentSourceSection;
-  depth: number;
-  selectedFolderId: string | null;
-  expandedFolderIds: Set<string>;
-  onToggleFolder: (folderId: string) => void;
-  onSelectFolder: (folderId: string, section: DocumentSourceSection) => void;
-}) {
-  const childFolders = node.children.filter(isSellerFolderNode);
-  const expanded = expandedFolderIds.has(node.id);
-  const selected = selectedFolderId === node.id;
-
-  return (
-    <Box role="treeitem" aria-label={`${node.index} ${node.name}`} aria-expanded={childFolders.length > 0 ? expanded : undefined}>
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={0.5}
-        tabIndex={0}
-        onClick={() => onSelectFolder(node.id, section)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          onSelectFolder(node.id, section);
-        }}
-        sx={{
-          minHeight: 31,
-          pl: 0.5 + depth * 1.35,
-          pr: 0.75,
-          borderRadius: 1,
-          cursor: 'pointer',
-          outline: 'none',
-          bgcolor: selected ? 'action.selected' : 'transparent',
-          color: selected ? 'text.primary' : 'text.secondary',
-          '&:hover': { bgcolor: selected ? 'action.selected' : 'action.hover' },
-          '&:focus-visible': { boxShadow: (theme) => `0 0 0 2px ${theme.palette.action.focus}` },
-        }}
-      >
-        {childFolders.length > 0 ? (
-          <IconButton
-            size="small"
-            aria-label={expanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleFolder(node.id);
-            }}
-            sx={{ width: 22, height: 22, color: 'text.secondary' }}
-          >
-            <FontAwesomeIcon icon={expanded ? faChevronDown : faChevronRight} style={{ fontSize: 10 }} />
-          </IconButton>
-        ) : (
-          <Box sx={{ width: 22, flexShrink: 0 }} />
-        )}
-        <Box sx={{ width: 18, flexShrink: 0, color: selected ? 'text.primary' : 'text.secondary' }}>
-          <FontAwesomeIcon icon={faFolder} style={{ fontSize: 13 }} />
-        </Box>
-        <Typography
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            fontSize: 13,
-            fontWeight: selected ? 600 : 400,
-          }}
-        >
-          {node.name}
-        </Typography>
-      </Stack>
-
-      {expanded && childFolders.length > 0 ? (
-        <Box role="group">
-          {childFolders.map((child) => (
-            <DocumentsFolderTreeNode
-              key={child.id}
-              node={child}
-              section={section}
-              depth={depth + 1}
-              selectedFolderId={selectedFolderId}
-              expandedFolderIds={expandedFolderIds}
-              onToggleFolder={onToggleFolder}
-              onSelectFolder={onSelectFolder}
-            />
-          ))}
-        </Box>
-      ) : null}
-    </Box>
-  );
-}
-
-function FolderSearchResultRow({
-  folder,
-  selected,
-  onSelect,
-}: {
-  folder: SellerIndexFolder;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const path = getFolderDisplayPath(folder);
-
-  return (
-    <Stack
-      role="button"
-      tabIndex={0}
-      onClick={onSelect}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        onSelect();
-      }}
-      sx={{
-        minHeight: 44,
-        px: 1,
-        py: 0.75,
-        borderRadius: 1,
-        cursor: 'pointer',
-        outline: 'none',
-        bgcolor: selected ? 'action.selected' : 'transparent',
-        '&:hover': { bgcolor: selected ? 'action.selected' : 'action.hover' },
-        '&:focus-visible': { boxShadow: (theme) => `0 0 0 2px ${theme.palette.action.focus}` },
-      }}
-    >
-      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
-        <FontAwesomeIcon icon={faFolder} style={{ fontSize: 13, opacity: 0.72 }} />
-        <Typography
-          sx={{
-            minWidth: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            fontSize: 13,
-            fontWeight: selected ? 600 : 500,
-          }}
-        >
-          {folder.name}
-        </Typography>
-      </Stack>
-      <Typography
-        sx={{
-          mt: 0.25,
-          pl: 2.5,
-          minWidth: 0,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          fontSize: 11.5,
-          color: 'text.secondary',
-        }}
-      >
-        {path}
-      </Typography>
-    </Stack>
-  );
-}
-
-function QaTab({ focusTarget }: { focusTarget?: QaFocusTarget | null }) {
-  return (
-    <Box sx={{ height: '100%', minHeight: 0, p: 1, boxSizing: 'border-box', bgcolor: 'background.defaultAlt' }}>
-      <Box sx={{ height: '100%', minHeight: 0, overflow: 'hidden', borderRadius: '16px', bgcolor: 'background.paper' }}>
-        <RightContextCanvasQaView focusTarget={focusTarget} />
-      </Box>
-    </Box>
-  );
-}
-
-function ReviewTab({
-  state,
-  dispatch,
-  notesByRowId,
-  onNoteChange,
-}: {
-  state: WorkspaceState;
-  dispatch: (action: WorkspaceAction) => void;
-  notesByRowId: Record<string, string>;
-  onNoteChange: (rowId: string, value: string) => void;
-}) {
-  return (
-    <Box sx={{ height: '100%', minHeight: 0, p: 1, boxSizing: 'border-box', bgcolor: 'background.defaultAlt' }}>
-      <Box sx={{ height: '100%', minHeight: 0, overflow: 'hidden', borderRadius: '16px', bgcolor: 'background.paper' }}>
-        <LegalReviewWorkspace
-          state={state}
-          dispatch={dispatch}
-          notesByRowId={notesByRowId}
-          onNoteChange={onNoteChange}
-        />
-      </Box>
-    </Box>
-  );
-}
-
 function NotesTab() {
   return (
-    <Box sx={{ height: '100%', minHeight: 0, p: 1, boxSizing: 'border-box', bgcolor: 'background.defaultAlt' }}>
-      <Box sx={{ height: '100%', minHeight: 0, overflow: 'auto', borderRadius: '16px', bgcolor: 'background.paper' }}>
-        <Stack spacing={3} sx={{ width: 'min(880px, 100%)', px: { xs: 3, md: 6 }, py: 5 }}>
-          <Stack spacing={0.75}>
-            <Typography component="h1" sx={{ fontSize: 24, fontWeight: 600, color: 'text.primary' }}>
-              Private notes
-            </Typography>
-            <Typography sx={{ fontSize: 14, lineHeight: 1.6, color: 'text.secondary' }}>
-              Discovery notes for the Stifel session: sell-side room operations, Q&A discipline, and Datasite AI workflow validation.
-            </Typography>
-          </Stack>
-
-          <NotesCard
-            title="Search behavior to observe"
-            body="Does the deal team type a single keyword such as churn, or naturally ask a richer question like finding support for churn and NRR claims that can be shared with Round 1 buyers? Watch whether the seats differ."
-          />
-          <NotesCard
-            title="One-input hypothesis"
-            body="Use the Spotlight and centre chat input to test whether search, file retrieval, Q&A lookup, and agentic planning can live in one Datasite AI interaction rather than separate top search plus sidecar surfaces."
-          />
-          <NotesCard
-            title="Follow-up prompts"
-            body="Ask whether he expects search results, prior AI work, or the source file first; then ask what evidence, permissions, and approval checks he needs before sharing a buyer-facing response."
-          />
+    <Box sx={{ height: '100%', minHeight: 0, overflow: 'auto' }}>
+      <Stack spacing={3} sx={{ width: 'min(880px, 100%)', px: { xs: 3, md: 6 }, py: 5 }}>
+        <Stack spacing={0.75}>
+          <Typography component="h1" sx={{ fontSize: 24, fontWeight: 600, color: 'text.primary' }}>
+            Private notes
+          </Typography>
+          <Typography sx={{ fontSize: 14, lineHeight: 1.6, color: 'text.secondary' }}>
+            Discovery notes for the Stifel session: sell-side room operations, Q&A discipline, and Datasite AI workflow validation.
+          </Typography>
         </Stack>
-      </Box>
+
+        <NotesCard
+          title="Search behavior to observe"
+          body="Does the deal team type a single keyword such as churn, or naturally ask a richer question like finding support for churn and NRR claims that can be shared with Round 1 buyers? Watch whether the seats differ."
+        />
+        <NotesCard
+          title="One-input hypothesis"
+          body="Use the Spotlight and centre chat input to test whether search, file retrieval, Q&A lookup, and agentic planning can live in one Datasite AI interaction rather than separate top search plus sidecar surfaces."
+        />
+        <NotesCard
+          title="Follow-up prompts"
+          body="Ask whether he expects search results, prior AI work, or the source file first; then ask what evidence, permissions, and approval checks he needs before sharing a buyer-facing response."
+        />
+      </Stack>
     </Box>
   );
 }
@@ -1848,132 +571,14 @@ function NotesCard({ title, body }: { title: string; body: string }) {
   );
 }
 
-function CollapsedRightCanvasToggle({
-  hasReview,
-  onOpen,
-}: {
-  hasReview: boolean;
-  onOpen: () => void;
-}) {
-  return (
-    <Box
-      sx={{
-        flex: '0 0 44px',
-        width: 44,
-        height: '100%',
-        pt: 3.5,
-        px: 0.875,
-        pb: 1,
-        boxSizing: 'border-box',
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'flex-start',
-      }}
-    >
-      <Tooltip title={hasReview ? 'Open Q&A table' : 'Open context canvas'}>
-        <IconButton
-          size="small"
-          aria-label={hasReview ? 'Open Q&A table' : 'Open context canvas'}
-          onClick={onOpen}
-          sx={{
-            width: 30,
-            height: 30,
-            bgcolor: 'background.paper',
-            boxShadow: '0px 0px 4px rgba(0, 0, 0, 0.15)',
-            '&:hover': { bgcolor: 'action.hover' },
-          }}
-        >
-          <FontAwesomeIcon icon={faSidebarFlip} style={{ fontSize: 14 }} />
-        </IconButton>
-      </Tooltip>
-    </Box>
-  );
-}
-
-function DatasiteAiNavIcon() {
-  return <AiSparkleBadge size={22} iconSize={15} />;
-}
-
-function isSellerFolderNode(node: SellerIndexNode): node is SellerIndexFolderNode {
-  return node.kind === 'folder';
-}
-
-function toggleSetValue<T>(current: Set<T>, value: T) {
-  const next = new Set(current);
-  if (next.has(value)) {
-    next.delete(value);
-    return next;
-  }
-  next.add(value);
-  return next;
-}
-
-function addToSet<T>(current: Set<T>, value: T) {
-  if (current.has(value)) return current;
-  const next = new Set(current);
-  next.add(value);
-  return next;
-}
-
-function normalizeFolderPanelQuery(value: string) {
-  return value.trim().toLowerCase();
-}
-
-function getFolderDisplayPath(folder: SellerIndexFolder) {
-  return [...folder.folderPath, folder.name].join(' / ');
-}
-
-function getFolderPanelSearchGroups(query: string, sections: DocumentSourceSection[]) {
-  return sections.map((section) => ({
-    section,
-    folders: query
-      ? section.source.folders.filter((folder) =>
-          [folder.name, getFolderDisplayPath(folder), ...getFolderSearchAliases(folder)].some((value) =>
-            normalizeFolderPanelQuery(value).includes(query)
-          )
-        )
-      : [],
-  }));
-}
-
-function getFolderSearchAliases(folder: SellerIndexFolder) {
-  const path = getFolderDisplayPath(folder).toLowerCase();
-  const aliases: string[] = [];
-  if (path.includes('intellectual property')) aliases.push('ip');
-  return aliases;
-}
-
-function getFolderAncestorIds(folderId: string, nodes: SellerIndexNode[], ancestorIds: string[] = []): string[] {
-  for (const node of nodes) {
-    if (!isSellerFolderNode(node)) continue;
-    if (node.id === folderId) return ancestorIds;
-
-    const childMatch = getFolderAncestorIds(folderId, node.children, [...ancestorIds, node.id]);
-    if (childMatch.length > 0) return childMatch;
-  }
-
-  return [];
-}
-
-function createEmptyDocumentPreview(): DocumentPreviewState {
-  return {
-    fileIds: [],
-    activeFileId: null,
-    open: false,
-    displayMode: 'default',
-  };
-}
-
 function createDraftSession(): AiSession {
   return {
     id: DRAFT_SESSION_ID,
     title: 'New chat',
     relativeTime: '',
     state: createEmptyState(),
-    rightCanvasOpen: false,
     openRightCanvasTabs: [],
     activeRightCanvasTab: null,
-    rightCanvasDisplayMode: 'default',
   };
 }
 
@@ -1984,50 +589,40 @@ function createInitialSessions(): AiSession[] {
       title: 'Triage buyer questions',
       relativeTime: '1m',
       state: createReadyReviewState(),
-      rightCanvasOpen: true,
       openRightCanvasTabs: ['enhanced-index'],
-      activeRightCanvasTab: 'enhanced-index',
-      rightCanvasDisplayMode: 'default',
+      activeRightCanvasTab: null,
     },
     {
       id: 'session-source-code-routing',
       title: 'Source-code disclosure path',
       relativeTime: '21m',
       state: createBriefDraftState(),
-      rightCanvasOpen: true,
-      openRightCanvasTabs: ['files', 'qa'],
-      activeRightCanvasTab: 'qa',
-      rightCanvasDisplayMode: 'default',
+      openRightCanvasTabs: ['qa'],
+      activeRightCanvasTab: null,
     },
     {
       id: 'session-saved-searches',
       title: 'Churn / NRR buyer support',
       relativeTime: '1h',
       state: createEscrowReviewState(),
-      rightCanvasOpen: true,
       openRightCanvasTabs: ['enhanced-index', 'files'],
-      activeRightCanvasTab: 'files',
-      rightCanvasDisplayMode: 'default',
+      activeRightCanvasTab: null,
     },
     {
       id: 'session-source-metadata',
       title: 'DPA answer support',
       relativeTime: '1d',
       state: createWarrantyReviewState(),
-      rightCanvasOpen: true,
       openRightCanvasTabs: ['qa'],
-      activeRightCanvasTab: 'qa',
-      rightCanvasDisplayMode: 'default',
+      activeRightCanvasTab: null,
     },
     {
       id: 'session-discovery-notes',
       title: 'Discovery notes',
       relativeTime: '1w',
       state: createEmploymentCovenantState(),
-      rightCanvasOpen: false,
       openRightCanvasTabs: [],
       activeRightCanvasTab: null,
-      rightCanvasDisplayMode: 'default',
     },
   ];
 }
@@ -2050,26 +645,6 @@ function createEmptyState(): WorkspaceState {
     rationaleExpanded: false,
     attachedFileIds: [],
     attachedFolderIds: [],
-  };
-}
-
-function createFolderOverviewState(folder: SellerIndexFolder, files: SellerIndexFile[]): WorkspaceState {
-  const citationFileIds = pickFolderCitationFiles(files).map((file) => file.id);
-
-  return {
-    ...createEmptyState(),
-    stage: 'proposal-ready',
-    attachedFolderIds: [folder.id],
-    attachedFileIds: citationFileIds,
-    messages: [
-      {
-        id: `folder-overview-${folder.id}`,
-        role: 'assistant',
-        kind: 'folder-overview',
-        content: createFolderOverviewCopy(folder, files),
-        citationFileIds,
-      },
-    ],
   };
 }
 
@@ -2119,7 +694,7 @@ function createBriefDraftState(): WorkspaceState {
 function createEscrowReviewState(): WorkspaceState {
   return {
     ...createEmptyState(),
-    stage: 'split-review',
+    stage: 'proposal-ready',
     messages: [
       {
         id: 'seed-user-readiness',
@@ -2180,36 +755,6 @@ function createEmploymentCovenantState(): WorkspaceState {
       },
     ],
   };
-}
-
-function pickFolderCitationFiles(files: SellerIndexFile[]) {
-  const preferred = files.filter((file) =>
-    ['pdf', 'xlsx', 'docx'].includes(file.fileType)
-  );
-  return (preferred.length > 0 ? preferred : files).slice(0, 3);
-}
-
-function createFolderOverviewCopy(folder: SellerIndexFolder, files: SellerIndexFile[]) {
-  const folderPath = [...folder.folderPath, folder.name].join(' / ');
-  const fileCount = files.length;
-  const fileTypes = Array.from(new Set(files.map((file) => file.fileType.toUpperCase()))).join(', ');
-  const currentEvidence = files.filter((file) =>
-    /current|approved|clean room|seller uploaded|board version|management case/i.test(file.status)
-  ).length;
-  const evidenceSignals = files
-    .slice(0, 3)
-    .map((file) => file.previewLines[0] ?? file.meta)
-    .filter(Boolean);
-
-  return [
-    `I reviewed ${folderPath}. It contains ${fileCount} uploaded item${fileCount === 1 ? '' : 's'}${fileTypes ? ` across ${fileTypes}` : ''}. For the Q&A workflow, I would treat this as answer support: the value is in checking whether the files are cited, permissioned correctly, and safe to reference.`,
-    currentEvidence > 0
-      ? `The strongest support appears to be the materials marked as current or approved. I would still verify permission level before using them in a buyer-facing answer.`
-      : `I do not see a clean current/approved signal across this folder, so the first follow-up should be evidence currency: ask which files are final, which are drafts, and whether any newer version exists.`,
-    evidenceSignals.length > 0
-      ? `The points I would check first are ${evidenceSignals.join('; ')}. If you want to answer a buyer, I would keep the underlying files cited and frame restricted content as review-required.`
-      : `I would use the cited files below as the starting evidence and ask the seller to confirm whether anything material is missing from this folder.`,
-  ].join('\n\n');
 }
 
 function getSessionTitleForAction(action: WorkspaceAction) {
