@@ -96,7 +96,7 @@ const REVIEWER_DOCUMENT_SECTIONS: DocumentSourceSection[] = [
 ];
 
 export default function FolderRecommendationsChatAssistant() {
-  const [activeSeat, setActiveSeat] = useState<SeatId>(DEFAULT_SEAT);
+  const [activeSeat] = useState<SeatId>(DEFAULT_SEAT);
   const [activeCoreTab, setActiveCoreTab] = useState<CoreTab>('ai');
   const [assistantRailMode, setAssistantRailMode] = useState<AssistantRailMode>('chat');
   const [sessions, setSessions] = useState<AiSession[]>(() => createInitialSessions());
@@ -237,21 +237,6 @@ export default function FolderRecommendationsChatAssistant() {
     setActiveCoreTab('ai');
   }, [clearReviewTransitionTimers]);
 
-  const handleSeatChange = useCallback((seat: SeatId) => {
-    if (seat === activeSeat) return;
-    // Seats never share a mid-flight conversation: switching resets the workspace.
-    clearReviewTransitionTimers();
-    setActiveSeat(seat);
-    setSessions(createInitialSessions());
-    setDraftSession(createDraftSession());
-    setActiveSessionId(DRAFT_SESSION_ID);
-    setActiveCoreTab('ai');
-    setAssistantRailMode('chat');
-    setRightCanvasMotion('idle');
-    setQaNotesByRowId({});
-    setSelectedQaItemId(null);
-    setDocumentPreview(createEmptyDocumentPreview());
-  }, [activeSeat, clearReviewTransitionTimers]);
 
   const openSelectedFolderOverview = useCallback(() => {
     if (!selectedDocumentFolder || selectedDocumentFolderFiles.length === 0) {
@@ -671,33 +656,6 @@ export default function FolderRecommendationsChatAssistant() {
       hideSidecar
       appMenuVariant="halo"
       appSwitcherPlacement="topbar"
-      topBarActions={
-        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', mr: 1 }}>
-          {(Object.values(PERSONAS)).map((persona) => (
-            <Tooltip key={persona.id} title={persona.role}>
-              <Box
-                component="button"
-                onClick={() => handleSeatChange(persona.id)}
-                sx={{
-                  border: '1px solid',
-                  borderColor: activeSeat === persona.id ? 'text.primary' : 'divider',
-                  bgcolor: activeSeat === persona.id ? 'text.primary' : 'transparent',
-                  color: activeSeat === persona.id ? 'background.paper' : 'text.secondary',
-                  borderRadius: '999px',
-                  px: 1.25,
-                  py: 0.4,
-                  fontSize: 12,
-                  fontWeight: 650,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {persona.firstName}
-              </Box>
-            </Tooltip>
-          ))}
-        </Stack>
-      }
       hideNotifications
       topBarHeight={8}
       mainBg="background.defaultAlt"
