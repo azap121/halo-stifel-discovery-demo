@@ -3,7 +3,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Box, Chip, Collapse, Stack, Typography } from '@mui/material';
 import { HaloButton } from '~/theme/halo/components';
 import { amber, jade, moondust, tanzanite } from '~/theme/halo/theme';
-import AiSparkleBadge from './AiSparkleBadge';
 import { FILING_COPY, FILING_HIGHLIGHTS, FILING_RATIONALE } from '../state/filingScenario';
 
 interface Props {
@@ -33,16 +32,13 @@ export default function FilingProposalCard({
       }}
     >
       <Stack spacing={2}>
-        <Stack direction="row" spacing={1.25} alignItems="flex-start">
-          <AiSparkleBadge size={34} iconSize={24} />
-          <Stack spacing={0.5}>
-            <Typography sx={{ fontWeight: 650, fontSize: 16 }}>
-              {FILING_COPY.proposalTitle}
-            </Typography>
-            <Typography sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.55 }}>
-              {FILING_COPY.proposalSummary}
-            </Typography>
-          </Stack>
+        <Stack spacing={0.5}>
+          <Typography sx={{ fontWeight: 650, fontSize: 16 }}>
+            {FILING_COPY.proposalTitle}
+          </Typography>
+          <Typography sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.55 }}>
+            {FILING_COPY.proposalSummary}
+          </Typography>
         </Stack>
 
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>

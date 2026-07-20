@@ -2,7 +2,6 @@ import { faFileLines } from '@fortawesome/pro-light-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Box, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
-import AiSparkleBadge from './AiSparkleBadge';
 import BriefReadoutCard from './BriefReadoutCard';
 import FilingProposalCard from './FilingProposalCard';
 import QaTriageReadoutCard from './QaTriageReadoutCard';
@@ -86,7 +85,7 @@ export default function ChatMessageList({
 
         if (message.kind === 'plan-thinking') {
           return (
-            <MessageShell key={message.id} role="assistant" showAssistantAvatar>
+            <MessageShell key={message.id} role="assistant">
               <Stack spacing={1.5}>
                 <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                   {message.content}
@@ -102,7 +101,7 @@ export default function ChatMessageList({
 
         if (message.kind === 'thinking') {
           return (
-            <MessageShell key={message.id} role="assistant" showAssistantAvatar>
+            <MessageShell key={message.id} role="assistant">
               <Stack spacing={1.5}>
                 <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                   {message.content}
@@ -118,7 +117,7 @@ export default function ChatMessageList({
 
         if (message.kind === 'saving') {
           return (
-            <MessageShell key={message.id} role="assistant" showAssistantAvatar>
+            <MessageShell key={message.id} role="assistant">
               <Stack spacing={1.5}>
                 <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                   {message.content}
@@ -157,7 +156,7 @@ export default function ChatMessageList({
           });
 
           return (
-            <MessageShell key={message.id} role="assistant" showAssistantAvatar>
+            <MessageShell key={message.id} role="assistant">
               <Stack spacing={1.5}>
                 <Typography sx={{ fontSize: 13, lineHeight: 1.7, color: 'text.primary', whiteSpace: 'pre-line' }}>
                   {message.content}
@@ -207,11 +206,9 @@ export default function ChatMessageList({
 
 function MessageShell({
   role,
-  showAssistantAvatar = false,
   children,
 }: {
   role: 'assistant' | 'user';
-  showAssistantAvatar?: boolean;
   children: ReactNode;
 }) {
   const isUser = role === 'user';
@@ -223,11 +220,6 @@ function MessageShell({
       alignItems="flex-start"
       sx={{ width: '100%' }}
     >
-      {!isUser && showAssistantAvatar && (
-        <Box sx={{ mt: 0.25 }}>
-          <AiSparkleBadge size={30} iconSize={21} />
-        </Box>
-      )}
       <Box
         sx={{
           maxWidth: isUser ? 520 : 620,
