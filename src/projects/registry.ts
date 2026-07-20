@@ -15,4 +15,17 @@ export const registry: PrototypeEntry[] = [
     audience: ['daniel'],
     component: lazy(() => import('./Paza/StifelDealAssistant')),
   },
+  {
+    slug: 'paza-stifel-deal-assistant-chat-first',
+    type: 'project',
+    discipline: 'product',
+    designer: 'Paza',
+    title: 'Stifel Deal Assistant — Chat-First (original concept)',
+    description:
+      'Preserved record of the original chat-front-and-centre concept: Datasite AI chat as the primary workspace with the right-hand context canvas opening alongside it. The pre-v2 layout, kept before the structure-first paradigm pass.',
+    updatedAt: '2026-07-20',
+    chromeless: true,
+    audience: ['daniel'],
+    component: lazy(() => import('./Paza/StifelDealAssistantChatFirst')),
+  },
 ];
